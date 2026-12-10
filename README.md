@@ -188,7 +188,7 @@ cp .env.example .env
 | Pamela Calafate | QA |
 | Juan Alvarez | Backend y BDD |
 | Pedro Vallejos | Backend |
-| Pablo Domingo Ruiz Diaz | Backend |
+| Pablo Domingo Ruiz Diaz y BDD | Backend |
 | Geraldin Nuñez Vasquez | UX/UI y Front |
 | Guillermina | Front |
 | Luis Angel Calegari | Backend |
