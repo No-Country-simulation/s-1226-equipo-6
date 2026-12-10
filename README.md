@@ -192,6 +192,8 @@ cp .env.example .env
 | Geraldin Nuñez Vasquez | UX/UI y Front |
 | Guillermina | Front |
 | Luis Angel Calegari | Backend |
+| Jhohan E. Mambru Buten | Full Stack |
+| Benjamín Quinteros Tacconi | Full Stack |
  
 Reuniones: el equipo se divide en dos grupos (mañana y tarde/noche). Juan participa en ambos como intermediario. La comunicación diaria es por Discord o WhatsApp.
  
