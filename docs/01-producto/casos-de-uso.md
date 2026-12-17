@@ -47,7 +47,7 @@
 | CU-RES-03 | Como **residente** quiero **confirmar o cancelar mi reserva** para liberar el espacio si no lo voy a usar. | MVP |
 | CU-RES-04 | Como **administración** quiero **configurar las reglas de cada espacio** (duración máxima, anticipación) para adaptarlas a cada edificio. | MVP |
 
-**Reglas que ya sabemos (D-06, propuesta):** máximo 4 h por reserva, anticipación entre 48 h y 60 días, sin aprobación, confirmar 48 h antes y liberar 24 h antes. Las fechas se calculan con la zona horaria del edificio.
+**Reglas que ya sabemos (D-06, propuesta):** máximo de hs por reservas acordar, anticipación entre 48 h y 60 días, sin aprobación, confirmar 48 h antes y liberar 24 h antes. Las fechas se calculan con la zona horaria del edificio.
 
 ## Ficha de unidad (criterio de éxito)
 
