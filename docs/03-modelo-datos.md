@@ -143,7 +143,7 @@ erDiagram
     varchar actor_type "user | system"
     uuid actor_user_id FK "nullable, null si actor_type=system"
     uuid unit_id FK "nullable, alimenta la ficha de unidad"
-    varchar entity_type "package | visit | service_request | reservation"
+    varchar entity_type "package | visit | visitor | service_request | reservation"
     uuid entity_id
     varchar action "ej. package.delivered"
     varchar from_status "nullable"
@@ -187,7 +187,7 @@ erDiagram
 - Índice: `ix_units_building_id_status (building_id, status)`.
 
 **`users`**
-- `UNIQUE (email)`.
+- `UNIQUE (email)` + `CHECK (email = lower(email))`: garantiza unicidad sin distinguir mayúsculas/minúsculas a nivel base de datos.
 - `CHECK (role IN ('admin', 'reception', 'resident'))`.
 - **1 admin activo por edificio (D-03):** índice único parcial `uq_users_one_admin_per_building (building_id) WHERE role = 'admin' AND status = 'active'`.
 - `CHECK ((id_document_type IS NULL) = (id_document_number IS NULL))`: o vienen los dos o ninguno.
@@ -207,8 +207,8 @@ erDiagram
 - `action` usa el formato `<entidad>.<verbo>` de DOC-04: `package.registered`, `visit.checked_in`, `request.resolved`, `reservation.released`, `move.completed`, `move.checklist_item_updated`, etc.
 - El `actor_id = "system"` de DOC-04 se guarda como `actor_type = 'system'` y `actor_user_id = NULL`.
 - `CHECK (actor_type IN ('user', 'system'))`, `CHECK ((actor_type = 'system') = (actor_user_id IS NULL))`.
-- `CHECK (entity_type IN ('package', 'visit', 'service_request', 'reservation'))`. Las mudanzas usan `reservation` (ver sección 5).
-- Los datos extra de cada transición (`reason`, `picked_up_by`, `resolution_note`, `checklist_completed`, etc.) van en `metadata`.
+- `CHECK (entity_type IN ('package', 'visit', 'visitor', 'service_request', 'reservation'))`. Las mudanzas usan `reservation` (ver sección 5) y la anonimización de visitantes por retención (D-08) usa `visitor`.
+- Los datos extra de cada transición (`reason`, `picked_up_by`, `resolution_note`, `checklist_completed`, etc.) van en `metadata`. **Privacidad (D-08):** nunca guardar datos personales de visitantes (`full_name`, documento, teléfono) en `metadata`, ya que `activity_log` es de solo inserción y no se anonimiza.
 - No tiene `status` porque no se edita ni se borra.
 - Índices: `ix_activity_log_unit_id_created_at (unit_id, created_at DESC)` para la ficha de unidad, `ix_activity_log_entity (entity_type, entity_id)`, `ix_activity_log_building_id_created_at (building_id, created_at DESC)`.
 
@@ -623,7 +623,7 @@ Más los índices de tareas programadas de la sección 7. Regla práctica: toda 
 
 ## 11. Checklist de la tarjeta
 
-- [x] `docs/04-modelo-datos.md` con `erDiagram` de Mermaid.
+- [x] `docs/03-modelo-datos.md` con `erDiagram` de Mermaid.
 - [x] Tablas base: `organizations`, `buildings`, `units`, `users`, `unit_residents`, `activity_log`, `notifications`.
 - [x] Tablas de módulos: `packages`, `visitors`, `visits`, `visit_passes`, `service_requests`, `service_request_comments`, `common_spaces`, `reservations`, `move_checklist_items`.
 - [x] `building_id` en toda tabla operativa, PK UUID, `timestamptz`, estados con `CHECK`, sin borrado físico.
