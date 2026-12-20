@@ -1,0 +1,2 @@
+# Git no guarda carpetas vacias. Este archivo existe solo para que la carpeta
+# frontend/ quede en el repo. Se puede borrar cuando FE-01 inicialice el frontend.

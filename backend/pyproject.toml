@@ -1,0 +1,86 @@
+# backend/pyproject.toml - Definicion del proyecto Python del backend
+
+# Que es esto:
+#   Es el "documento de identidad" del backend: nombre, version de Python y
+#   las librerias que necesita. Es el equivalente al package.json de Node.
+#
+# Quien lo maneja:
+#   uv (decision D-16). No hace falta editar las dependencias a mano:
+#     uv add <libreria>         -> la agrega a "dependencies" y la instala
+#     uv add --dev <libreria>   -> la agrega a las de desarrollo
+#     uv remove <libreria>      -> la saca
+#     uv sync                   -> instala exactamente lo que dice uv.lock
+#
+# uv.lock (se genera solo, SI se sube al repo):
+#   Guarda la version EXACTA de cada libreria instalada (y de las librerias
+#   que esas usan). Gracias a eso todo el equipo tiene lo mismo.
+#   La carpeta .venv (donde se instalan) NO se sube.
+
+[project]
+name = "ediflow-backend"
+version = "0.1.0"
+description = "API de EdiFlow: gestion de edificios residenciales"
+readme = "README.md"
+
+# Version minima de Python. uv la descarga sola si no la tenes instalada.
+requires-python = ">=3.12"
+
+# Dependencias que la app necesita para FUNCIONAR (tambien en produccion).
+dependencies = [
+    "fastapi",              # Framework web: define las rutas de la API (/api/...)
+    "uvicorn[standard]",    # Servidor que ejecuta la app de FastAPI. [standard] suma extras de rendimiento y --reload
+    "sqlalchemy>=2",        # ORM: trabajar con tablas de la base como clases de Python
+    "alembic",              # Migraciones: versionar los cambios en las tablas (crear, modificar columnas)
+    "psycopg[binary]",      # Driver que conecta Python con PostgreSQL (version 3). [binary] evita compilar
+    "pydantic-settings",    # Lee la configuracion desde variables de entorno / .env de forma tipada
+    "pwdlib[argon2]",       # Hashear contrasenas con Argon2 (nunca se guardan en texto plano)
+    "pyjwt",                # Crear y validar tokens JWT para el login
+    "sqladmin",             # Panel de administracion web sobre los modelos de SQLAlchemy
+    "qrcode[pil]",          # Generar codigos QR (ej: autorizaciones de visitas). [pil] permite exportar imagenes
+    "faker",                # Generar datos falsos realistas para el seed (nombres, mails, etc.)
+]
+
+# Dependencias que SOLO usamos nosotros mientras desarrollamos.
+# No hacen falta para que la app funcione en produccion.
+[dependency-groups]
+dev = [
+    "pytest",               # Correr los tests automaticos
+    "httpx",                # Lo usa el TestClient de FastAPI para simular pedidos HTTP
+    "ruff",                 # Linter + formateador: detecta errores y ordena el estilo del codigo
+    "mypy",                 # Verificador de tipos: revisa que los type hints sean coherentes
+]
+
+# =============================================================================
+# Configuracion de herramientas (todo en un solo archivo, sin archivos extra)
+# =============================================================================
+
+[tool.pytest.ini_options]
+# Carpeta donde pytest busca los tests.
+testpaths = ["tests"]
+# Agrega la carpeta backend/ al "camino" de Python. Sin esto, desde los tests
+# fallaria "from app.main import app" con ModuleNotFoundError, porque el
+# proyecto no se instala como paquete (uv init --app).
+pythonpath = ["."]
+
+[tool.ruff]
+# Largo maximo de linea. 100 es comodo y comun en equipos.
+line-length = 100
+# Le decimos a ruff para que version de Python revisar.
+target-version = "py312"
+
+[tool.ruff.lint]
+# Familias de reglas activadas:
+#   E, W -> errores y advertencias de estilo (PEP 8)
+#   F    -> errores reales: variables sin usar, imports que no existen...
+#   I    -> orden de los imports
+#   B    -> bugs comunes (bugbear)
+#   UP   -> sugiere sintaxis moderna de Python
+select = ["E", "W", "F", "I", "B", "UP"]
+
+[tool.mypy]
+python_version = "3.12"
+# Modo estricto: obliga a tipar funciones. Mas exigente al principio,
+# pero detecta muchos errores antes de ejecutar el codigo.
+strict = true
+# Algunas librerias no traen informacion de tipos; asi mypy no se queja de ellas.
+ignore_missing_imports = true
