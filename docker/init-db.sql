@@ -18,7 +18,14 @@
 --   Esa base ya existe en este punto. El comando fallaria con
 --   "database already exists" y cortaria toda la inicializacion.
 
+-- Extension necesaria para los constraints EXCLUDE USING gist de reservations
+-- (evitar superposicion de reservas y mudanzas; ver docs/03-modelo-datos.md).
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
 -- El OWNER es el mismo usuario que usa la app, asi tiene permisos
 -- completos para crear y borrar tablas durante los tests.
-
 CREATE DATABASE ediflow_test OWNER ediflow;
+
+-- Habilitar la misma extension en la base de tests.
+\c ediflow_test
+CREATE EXTENSION IF NOT EXISTS btree_gist;

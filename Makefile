@@ -59,7 +59,7 @@ down:
 # "uv run" ejecuta el comando usando el entorno virtual del backend,
 # sin tener que "activarlo" a mano. Se corta con Ctrl + C.
 api:
-	cd backend && uv run uvicorn app.main:app --reload --port 8000
+	cd backend && uv run uvicorn app.main:app --reload --reload-dir app --port 8000
 
 # Aplica las migraciones pendientes de Alembic a la base de datos.
 # TODO(BE-01): Alembic se configura en BE-01. Hasta entonces este comando
