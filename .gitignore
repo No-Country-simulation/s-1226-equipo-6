@@ -1,0 +1,50 @@
+# .gitignore - Archivos y carpetas que Git NO debe subir al repositorio
+# Cada linea es un patron. Lo que coincide, Git lo ignora (no aparece en
+# "git status" y no se puede commitear por accidente).
+#   carpeta/  -> ignora esa carpeta en cualquier nivel
+#   *.pyc     -> ignora todos los archivos con esa extension
+#   !archivo  -> EXCEPCION: no ignorar este archivo aunque coincida antes
+#
+# Verificar: crea un .env y corre "git status". No tiene que aparecer.
+
+
+# --- Variables de entorno ----------------------------------------------------
+# .env puede tener secretos (SECRET_KEY, contrasenas). Nunca se sube.
+.env
+.env.*
+# Pero la plantilla SI se sube. El "!" crea la excepcion a la regla de arriba.
+!.env.example
+
+# --- Python ------------------------------------------------------------------
+# Entorno virtual donde uv instala las librerias. Pesa mucho y cada uno lo
+# regenera con "uv sync". Lo que se sube es uv.lock (NO esta ignorado).
+.venv/
+# Archivos compilados que Python genera solo al ejecutar el codigo.
+__pycache__/
+*.py[cod]
+# Caches de las herramientas de desarrollo.
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+# Reportes de cobertura de tests (por si se agregan mas adelante).
+.coverage
+htmlcov/
+
+# --- Node / Frontend ---------------------------------------------------------
+# Dependencias del frontend (se regeneran con el gestor de paquetes).
+node_modules/
+# Carpetas de build del frontend.
+dist/
+build/
+
+# --- Sistema operativo -------------------------------------------------------
+.DS_Store
+Thumbs.db
+
+# --- Editores ----------------------------------------------------------------
+.idea/
+.vscode/
+*.swp
+
+# --- Logs --------------------------------------------------------------------
+*.log
