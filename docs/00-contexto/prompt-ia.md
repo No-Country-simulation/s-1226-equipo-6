@@ -264,7 +264,7 @@ Fuente: `docs/02-decisiones/`. Cómo leer el estado:
 | D-13 | `shadcn/ui` + Tailwind. **Aún no aprobada**: la librería de UI la define el equipo de front. | Provisoria (Negada) |
 | D-14 | Tareas programadas con comandos CLI + cron del hosting. **Rechazada**; reemplazo por definir. | Negada |
 | D-15 | Código en inglés + UI en español solo por i18n. **Rechazada** en esa forma; convención por definir. | Negada |
-| D-16 | `uv` como gestor de dependencias de Python. **Por ahora no**; se evalúa `pip` + `venv` o `poetry`. | Provisoria (Negada) |
+| D-16 | `uv` como gestor de dependencias de Python. Ya esta **Aceptada**; se evalúa `pip` + `venv` o `poetry`. | Aceptada |
 | D-17 | ¿Qué país es "RP"? | Pendiente |
 | D-18 | ¿El 24/12 y el 31/12 se trabajan? El plan los cuenta como media jornada. | Pendiente |
 
