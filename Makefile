@@ -62,9 +62,6 @@ api:
 	cd backend && uv run uvicorn app.main:app --reload --reload-dir app --port 8000
 
 # Aplica las migraciones pendientes de Alembic a la base de datos.
-# TODO(BE-01): Alembic se configura en BE-01. Hasta entonces este comando
-# falla porque todavia no existe alembic.ini. Esta definido para que el
-# comando final ya quede acordado.
 migrate:
 	cd backend && uv run alembic upgrade head
 
