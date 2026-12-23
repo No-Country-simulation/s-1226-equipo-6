@@ -25,7 +25,7 @@
 | D-13 | Librería de componentes y estilos del Frontend (`shadcn/ui` + Tailwind) | Provisoria (Negada) |
 | D-14 | Tareas programadas con CLI + cron del hosting | Negada |
 | D-15 | Idioma del código y de la interfaz (UI) | Negada |
-| D-16 | Gestor de dependencias de Python (`uv`) | Provisoria (Negada) |
+| D-16 | Gestor de dependencias de Python (`uv`) | Aceptada |
 
 ---
 
