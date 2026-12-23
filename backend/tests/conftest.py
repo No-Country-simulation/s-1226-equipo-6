@@ -30,7 +30,7 @@ def db_session(test_engine: Engine) -> Generator[Session, None, None]:
     """Abre una transacción aislada por test y hace rollback al finalizar.
 
     Usa `join_transaction_mode="create_savepoint"` (SQLAlchemy 2) para que
-    cualquier `session.commit()` ejecutado por el código bajo prueba cree un
+    cualquier `session.commit()` ejecutado por el código bajo de prueba que crea un
     SAVEPOINT y quede completamente revertido al terminar el test.
     """
     connection = test_engine.connect()
