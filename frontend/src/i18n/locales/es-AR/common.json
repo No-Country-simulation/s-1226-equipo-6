@@ -1,0 +1,8 @@
+{
+  "health": {
+    "title": "Estado del servidor",
+    "loading": "Consultando…",
+    "ok": "ok",
+    "error": "Sin conexión con el servidor"
+  }
+}
