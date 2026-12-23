@@ -112,7 +112,7 @@ Notas:
 | `make test` | Corre los tests |
 | `make lint` | Revisa estilo y tipos |
 | `make format` | Corrige el formato automáticamente |
-| `make migrate` | Aplica migraciones (disponible desde BE-01) |
+| `make migrate` | Aplica migraciones pendientes de Alembic |
 | `make seed` | Carga datos de prueba (pendiente) |
 
 ## 6. Problemas frecuentes
@@ -134,6 +134,5 @@ Notas:
 
 ## 7. Qué falta todavía
 
-- `make migrate`: falla hasta que se configure Alembic. TODO(BE-01).
 - `make seed`: solo muestra un aviso; el script de datos de prueba llega en una tarjeta posterior.
 - `frontend/`: carpeta reservada, la inicializa FE-01.
