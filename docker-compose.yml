@@ -1,0 +1,95 @@
+# docker-compose.yml - Servicios de infraestructura para DESARROLLO LOCAL
+# Que es esto:
+#   Docker Compose lee este archivo y levanta varios "contenedores" a la vez.
+#   Un contenedor es como una mini computadora aislada que corre un solo
+#   programa. Asi nadie tiene que instalar PostgreSQL en su compu: Docker lo
+#   descarga y lo corre igual para todos (Windows, Mac o Linux).
+#
+# Como se usa (desde la raiz del repo):
+#   docker compose up -d     -> levanta todo en segundo plano (-d = "detached")
+#   docker compose ps        -> muestra que servicios estan corriendo
+#   docker compose logs db   -> muestra los mensajes de la base de datos
+#   docker compose down      -> apaga todo (los datos SE CONSERVAN)
+#   docker compose down -v   -> apaga todo y BORRA los datos (-v = volumenes)
+#
+# Atajo: "make up" y "make down" hacen lo mismo (ver Makefile).
+
+# Cada entrada dentro de "services" es un contenedor distinto.
+services:
+  # db: la base de datos PostgreSQL que usa el backend
+  db:
+    # "Imagen" = la plantilla desde la que se crea el contenedor.
+    # Fijamos la version 16 para que todo el equipo use exactamente la misma.
+    # Si pusieramos "postgres:latest" cada uno podria tener una version distinta.
+    image: postgres:16
+
+    # Nombre fijo del contenedor. Sin esto Docker inventa uno largo.
+    # Sirve para ubicarlo facil en Docker Desktop o con "docker ps".
+    container_name: ediflow-db
+
+    # Si la compu se reinicia o el contenedor se cae, Docker lo vuelve a
+    # levantar solo. "unless-stopped" = salvo que lo hayamos apagado a mano.
+    restart: unless-stopped
+
+    # Variables de entorno que la imagen oficial de Postgres lee al arrancar
+    # la PRIMERA vez (cuando todavia no hay datos):
+    #   POSTGRES_USER     -> usuario administrador que se crea
+    #   POSTGRES_PASSWORD -> su contrasena
+    #   POSTGRES_DB       -> base de datos que se crea automaticamente
+    # IMPORTANTE: estas credenciales son SOLO para desarrollo local.
+    # No son un secreto real; en produccion se usan otras, fuera del repo.
+    environment:
+      POSTGRES_USER: ediflow
+      POSTGRES_PASSWORD: ediflow
+      POSTGRES_DB: ediflow
+
+    # Mapeo de puertos con formato "PUERTO_DE_MI_COMPU:PUERTO_DEL_CONTENEDOR".
+    # El backend se conecta a localhost:5432 y Docker lo redirige adentro.
+    # Si ya tienen un Postgres instalado usando el 5432, cambia el de la
+    # izquierda (ej: "5433:5432") y actualiza DATABASE_URL en tu .env.
+    ports:
+      - "5432:5432"
+
+    volumes:
+      # 1) Volumen con nombre: aca Postgres guarda los datos de verdad.
+      #    Vive fuera del contenedor, por eso los datos sobreviven a un
+      #    "docker compose down". Solo se borran con "down -v".
+      - ediflow_pgdata:/var/lib/postgresql/data
+
+      # 2) Montamos nuestro script SQL dentro de una carpeta especial.
+      #    Todo .sql que este en /docker-entrypoint-initdb.d/ se ejecuta
+      #    UNA SOLA VEZ: cuando el volumen de datos esta vacio.
+      #    ":ro" = read-only, el contenedor puede leerlo pero no modificarlo.
+      - ./docker/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+
+    # Healthcheck = "chequeo de salud". Que el contenedor este "corriendo" no
+    # significa que Postgres ya acepte conexiones (tarda unos segundos).
+    # pg_isready es una herramienta que trae Postgres y responde OK solo
+    # cuando la base esta lista. En "docker compose ps" vas a ver "healthy".
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ediflow -d ediflow"]
+      interval: 5s   # cada cuanto pregunta
+      timeout: 5s    # cuanto espera la respuesta
+      retries: 10    # cuantas veces falla antes de marcarlo "unhealthy"
+
+  
+  # mailpit: servidor de correo FALSO para desarrollo
+  # -------------------------------------------------
+  # La app va a mandar mails (invitaciones, avisos de paquetes, etc.).
+  # En desarrollo no queremos mandar mails reales a nadie, asi que Mailpit
+  # los "atrapa" y nos deja verlos en una pagina web, como si fuera Gmail.
+  mailpit:
+    image: axllent/mailpit
+    container_name: ediflow-mailpit
+    restart: unless-stopped
+    ports:
+      # 1025 = puerto SMTP: por aca el backend "envia" los mails.
+      #        Coincide con SMTP_HOST=localhost y SMTP_PORT=1025 del .env.
+      - "1025:1025"
+      # 8025 = interfaz web: abri http://localhost:8025 para ver los mails.
+      - "8025:8025"
+
+# Declaracion de los volumenes con nombre que usan los servicios de arriba.
+# Si un servicio usa un volumen con nombre, tiene que estar declarado aca.
+volumes:
+  ediflow_pgdata:

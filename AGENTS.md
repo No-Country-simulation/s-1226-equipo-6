@@ -33,7 +33,6 @@ Verificar siempre [`docs/Decisiones.md`](docs/Decisiones.md) antes de introducir
 - **`D-13` (provisoriamente negada):** **no** instalar `shadcn/ui` ni asumir Tailwind hasta que el equipo de frontend cierre la librería de UI.
 - **`D-14` (negada):** **no** implementar tareas programadas con comandos CLI + cron del hosting. Escribir la lógica periódica (vencimiento de QR, liberación de reservas, retención de visitantes `D-08`) como funciones de servicio reutilizables y testeables, desacopladas del scheduler.
 - **`D-15` (negada):** la regla estricta de idioma código/UI está abierta. Seguir el idioma del módulo existente sin mezclar idiomas dentro de un mismo módulo; si el módulo es nuevo, preguntar antes de elegir.
-- **`D-16` (provisoriamente negada):** **no** usar `uv` ni generar `uv.lock`; usar el gestor de dependencias que ya exista en `backend/` (o preguntar si aún no está definido).
 - **Fuera de alcance del MVP:** monedas, impuestos y pagos (`D-02`), y `lease_end_date` en `unit_residents` (`D-09`).
 
 ## 4. Flujo Git y verificación
