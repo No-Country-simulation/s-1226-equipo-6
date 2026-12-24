@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.db import get_db
 from app.main import app
+from app.shared import registry  # noqa: F401
 from app.shared.models import Base
 
 
