@@ -14,6 +14,7 @@ if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
 
 from app.core.config import settings  # noqa: E402
+from app.shared import registry  # noqa: E402, F401
 from app.shared.models import Base  # noqa: E402
 
 config = context.config
