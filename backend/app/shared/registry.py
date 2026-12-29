@@ -1,0 +1,11 @@
+"""Registro de modelos: importa todos los modelos para que Base.metadata los conozca.
+
+Lo usan Alembic (alembic/env.py) y los tests (tests/conftest.py).
+Cada módulo nuevo con modelos se agrega acá.
+"""
+
+from app.buildings.models import Building, Unit, UnitResident
+from app.organizations.models import Organization
+from app.users.models import User
+
+__all__ = ["Building", "Organization", "Unit", "UnitResident", "User"]
