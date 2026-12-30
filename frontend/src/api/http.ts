@@ -1,4 +1,3 @@
-
 import i18n from '../i18n'
 
 type ApiErrorBody = {
@@ -29,15 +28,14 @@ export class ApiError extends Error {
   }
 
   get translatedMessage(): string {
-    const translationKey = this.code
-      ? `apiErrors.${this.code}`
-      : 'apiErrors.default'
-
-    if (i18n.exists(translationKey)) {
-      return i18n.t(translationKey)
+    if (this.code) {
+      const translationKey = `apiErrors.${this.code}`
+      if (i18n.exists(translationKey)) {
+        return i18n.t(translationKey)
+      }
     }
 
-    return i18n.t('apiErrors.default')
+    return this.detail || i18n.t('apiErrors.default')
   }
 }
 
