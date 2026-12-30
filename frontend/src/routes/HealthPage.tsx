@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next'
-import { useHealth } from '../api/health'
+import { useHealthV1ApiV1HealthGet } from '../api/generated/system'
 
 export function HealthPage() {
   const { t } = useTranslation()
-  const { isPending, isError } = useHealth()
+  const { isPending, isError } = useHealthV1ApiV1HealthGet()
 
   const status = isPending ? 'loading' : isError ? 'error' : 'ok'
 
