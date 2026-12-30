@@ -8,6 +8,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _REPO_ROOT_ENV = Path(__file__).resolve().parents[3] / ".env"
 _DEFAULT_SECRET_KEY = "cambiar-por-un-valor-aleatorio"
+DEFAULT_SEED_PASSWORD = "EdiFlow2026!"
 
 
 class Settings(BaseSettings):
@@ -20,6 +21,7 @@ class Settings(BaseSettings):
     SMTP_HOST: str = "localhost"
     SMTP_PORT: int = 1025
     FRONTEND_URL: str = "http://localhost:5173"
+    SEED_DEFAULT_PASSWORD: str = DEFAULT_SEED_PASSWORD
 
     model_config = SettingsConfigDict(
         env_file=(_REPO_ROOT_ENV, ".env"),

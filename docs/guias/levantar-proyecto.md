@@ -113,7 +113,7 @@ Notas:
 | `make lint` | Revisa estilo y tipos |
 | `make format` | Corrige el formato automáticamente |
 | `make migrate` | Aplica migraciones pendientes de Alembic |
-| `make seed` | Carga datos de prueba (pendiente) |
+| `make seed` | Carga datos base de prueba (idempotente, Faker) |
 
 ## 6. Problemas frecuentes
 
@@ -134,5 +134,4 @@ Notas:
 
 ## 7. Qué falta todavía
 
-- `make seed`: solo muestra un aviso; el script de datos de prueba llega en una tarjeta posterior.
-- `frontend/`: carpeta reservada, la inicializa FE-01.
+- `BE-06b`: datos demo de los módulos operativos (paquetes, visitas, reservas y solicitudes) en `app/seed.py`.

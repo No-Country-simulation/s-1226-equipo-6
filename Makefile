@@ -40,7 +40,7 @@ help:
 	@echo "  make test    - corre los tests"
 	@echo "  make lint    - revisa estilo y tipos (ruff + mypy)"
 	@echo "  make format  - formatea el codigo automaticamente"
-	@echo "  make seed    - carga datos de prueba (pendiente)"
+	@echo "  make seed    - carga datos de prueba idempotentes (Faker)"
 
 # Instala exactamente las versiones que dice uv.lock (crea backend/.venv).
 # Correrlo despues de clonar y cada vez que alguien agregue una dependencia.
@@ -81,7 +81,6 @@ lint:
 format:
 	cd backend && uv run ruff check --fix . && uv run ruff format .
 
-# Carga datos de prueba en la base.
-# TODO: el script de seed se agrega en una tarjeta posterior (usa Faker).
+# Carga datos base de demostracion en la base (idempotente).
 seed:
-	@echo "Pendiente: el script de seed se agrega en una tarjeta posterior."
+	cd backend && uv run python -m app.seed

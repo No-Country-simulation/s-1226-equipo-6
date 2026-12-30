@@ -162,6 +162,28 @@ git clone https://github.com/No-Country-simulation/s-1226-equipo-6.git
 cd s-1226-equipo-6
 cp .env.example .env
 ```
+
+### Datos de demo (`make seed`)
+
+Con la base levantada y migrada (`make up` y `make migrate`), puedes cargar los datos base de demostración (**1 organización**, edificio **Torre Palermo**, **40 unidades** 1A–10D, **1 admin**, **2 recepcionistas** y **60 residentes**):
+
+```bash
+make seed
+```
+
+El comando es **idempotente** (correrlo varias veces no duplica registros). Para borrar y recrear los datos en entorno local (`ENV=development`), ejecutar desde `backend/`:
+
+```bash
+uv run python -m app.seed --reset
+```
+
+Usuarios fijos de prueba (la contraseña de desarrollo está definida en `SEED_DEFAULT_PASSWORD` dentro de [`.env.example`](./.env.example)):
+
+| Rol | Email | Unidad asignada |
+|---|---|---|
+| Administración | `admin@ediflow.dev` | — (edificio completo) |
+| Recepción | `recepcion@ediflow.dev` | — (edificio completo) |
+| Residente | `residente@ediflow.dev` | `1A` (titular) |
  
 ## Reglas del equipo
  
