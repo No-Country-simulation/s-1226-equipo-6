@@ -228,7 +228,10 @@ Formato **`<entidad>.<verbo_en_pasado>`**, en inglés, minúsculas y `snake_case
 
 ### `GET /api/v1/activity`
 
-Lista los eventos **del edificio del usuario autenticado**, del más nuevo al más viejo.
+Lista los eventos **del edificio del usuario autenticado**, del más nuevo al más viejo:
+
+- **`admin` y `reception`**: pueden consultar todos los eventos de su edificio y filtrar por cualquier unidad propia.
+- **`resident`**: solo ve eventos de sus unidades activas (`unit_residents`). Si filtra por un `unit_id` de otro vecino del mismo edificio → **403**; si pertenece a otro edificio → **404**.
 
 | Parámetro | Tipo | Descripción |
 |---|---|---|

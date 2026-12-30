@@ -10,9 +10,9 @@ from sqlalchemy.orm import Session
 from app.activity.models import ActivityLog
 from app.activity.schemas import ActivityLogPage, ActivityLogRead, EntityType
 from app.api.deps import get_current_user
-from app.buildings.models import Unit
+from app.buildings.models import Unit, UnitResident
 from app.core.db import get_db
-from app.core.errors import NotFound
+from app.core.errors import Forbidden, NotFound
 from app.users.models import User
 
 router = APIRouter(prefix="/activity", tags=["activity"])
@@ -30,7 +30,10 @@ def list_activity(
 ) -> ActivityLogPage:
     """Lista eventos del edificio del usuario, del más nuevo al más viejo.
 
-    Si `unit_id` es de otro edificio, responde 404 (no revelamos que existe).
+    - `admin` y `reception`: ven todo su edificio.
+    - `resident`: solo ve eventos de sus unidades activas (`unit_residents`).
+    - Si `unit_id` pertenece a otro edificio, responde 404 (no revela existencia).
+    - Si un `resident` pide un `unit_id` de otro vecino del mismo edificio, responde 403.
     """
     building_id = current_user.building_id
 
@@ -42,6 +45,23 @@ def list_activity(
             raise NotFound()
 
     query = select(ActivityLog).where(ActivityLog.building_id == building_id)
+
+    if current_user.role == "resident":
+        resident_unit_ids = list(
+            db.scalars(
+                select(UnitResident.unit_id).where(
+                    UnitResident.user_id == current_user.id,
+                    UnitResident.building_id == building_id,
+                    UnitResident.status == "active",
+                )
+            ).all()
+        )
+        if unit_id is not None and unit_id not in resident_unit_ids:
+            raise Forbidden()
+        if not resident_unit_ids:
+            return ActivityLogPage(items=[], total=0, limit=limit, offset=offset)
+        query = query.where(ActivityLog.unit_id.in_(resident_unit_ids))
+
     if unit_id is not None:
         query = query.where(ActivityLog.unit_id == unit_id)
     if entity_type is not None:

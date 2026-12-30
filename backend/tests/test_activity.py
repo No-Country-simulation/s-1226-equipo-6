@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.activity.models import ActivityLog, ActivityLogIsInsertOnly
 from app.api.deps import get_current_user
-from app.buildings.models import Building, Unit
+from app.buildings.models import Building, Unit, UnitResident
 from app.main import app
 from app.notifications.service import notify
 from app.organizations.models import Organization
@@ -411,6 +411,114 @@ def test_list_activity_invalid_params_is_422(
 
     assert response.status_code == 422
     assert response.json()["code"] == "VALIDATION_ERROR"
+
+
+def test_list_activity_resident_only_sees_own_active_units(
+    db_session: Session,
+    client: TestClient,
+    world: World,
+    seeded_logs: list[ActivityLog],
+) -> None:
+    neighbor_unit = Unit(building_id=world.building.id, code="5A")
+    resident = User(
+        building_id=world.building.id,
+        email=f"res-{uuid.uuid4().hex[:8]}@ediflow.test",
+        password_hash="x",
+        full_name="Residente 4B",
+        role="resident",
+    )
+    db_session.add_all([neighbor_unit, resident])
+    db_session.flush()
+    db_session.add(
+        UnitResident(
+            building_id=world.building.id,
+            unit_id=world.unit.id,
+            user_id=resident.id,
+            relation_type="tenant",
+            status="active",
+        )
+    )
+    log_activity(
+        db_session,
+        actor=world.admin,
+        building_id=world.building.id,
+        entity_type="package",
+        entity_id=uuid.uuid4(),
+        action="package.registered",
+        unit_id=neighbor_unit.id,
+    )
+    db_session.commit()
+
+    app.dependency_overrides[get_current_user] = lambda: resident
+    try:
+        res_all = client.get("/api/v1/activity")
+        assert res_all.status_code == 200
+        body = res_all.json()
+        assert body["total"] == 2
+        assert {item["unit_id"] for item in body["items"]} == {str(world.unit.id)}
+
+        res_neighbor = client.get("/api/v1/activity", params={"unit_id": str(neighbor_unit.id)})
+        assert res_neighbor.status_code == 403
+        assert res_neighbor.json()["code"] == "FORBIDDEN_ROLE"
+
+        res_other_building = client.get(
+            "/api/v1/activity", params={"unit_id": str(world.other_unit.id)}
+        )
+        assert res_other_building.status_code == 404
+        assert res_other_building.json()["code"] == "RESOURCE_NOT_FOUND"
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_list_activity_resident_without_active_units_gets_empty_page(
+    db_session: Session,
+    client: TestClient,
+    world: World,
+    seeded_logs: list[ActivityLog],
+) -> None:
+    resident = User(
+        building_id=world.building.id,
+        email=f"res-empty-{uuid.uuid4().hex[:8]}@ediflow.test",
+        password_hash="x",
+        full_name="Residente Sin Unidad",
+        role="resident",
+    )
+    db_session.add(resident)
+    db_session.commit()
+
+    app.dependency_overrides[get_current_user] = lambda: resident
+    try:
+        response = client.get("/api/v1/activity")
+        assert response.status_code == 200
+        assert response.json()["total"] == 0
+        assert response.json()["items"] == []
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_list_activity_reception_can_view_building_activity(
+    db_session: Session,
+    client: TestClient,
+    world: World,
+    seeded_logs: list[ActivityLog],
+) -> None:
+    reception = User(
+        building_id=world.building.id,
+        email=f"rec-{uuid.uuid4().hex[:8]}@ediflow.test",
+        password_hash="x",
+        full_name="Recepcion Torre A",
+        role="reception",
+    )
+    db_session.add(reception)
+    db_session.commit()
+
+    app.dependency_overrides[get_current_user] = lambda: reception
+    try:
+        response = client.get("/api/v1/activity")
+        assert response.status_code == 200
+        assert response.json()["total"] == 3
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
 
 
 # ---------------------------------------------------------------------------
