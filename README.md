@@ -1,5 +1,7 @@
 # EdiFlow
- 
+
+[![CI](https://github.com/No-Country-simulation/s-1226-equipo-6/actions/workflows/ci.yml/badge.svg)](https://github.com/No-Country-simulation/s-1226-equipo-6/actions/workflows/ci.yml)
+
 Sistema integral de gestión de edificios y condominios. Es una web multiedificio que reemplaza WhatsApp, las planillas y el cuaderno de portería por un único sistema, con un registro trazable de cada solicitud: quién la hizo, quién la gestionó y qué acciones se realizaron.
  
 > Proyecto del equipo 6 (No Country, simulación s-1226).
