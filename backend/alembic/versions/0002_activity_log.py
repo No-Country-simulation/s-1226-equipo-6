@@ -1,4 +1,5 @@
-"""BE-03: tabla activity_log (registro de actividad, solo inserción). Tiene que ser el ID real de la migracion 0001 de BE-02
+"""BE-03: tabla activity_log (registro de actividad, solo inserción).
+
 
 Revision ID: 0002
 Revises: 0001
@@ -15,7 +16,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "0002"
-# TODO: tiene que coincidir con el `revision` real de la migración 0001 de BE-02.
+# TODO(equipo): tiene que coincidir con el `revision` real de la migración 0001 de BE-02.
 down_revision: str | Sequence[str] | None = "0001"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None

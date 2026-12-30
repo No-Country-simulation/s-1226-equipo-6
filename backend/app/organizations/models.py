@@ -10,9 +10,7 @@ class Organization(UUIDPkMixin, TimestampMixin, Base):
     """Empresa administradora. Está por encima del edificio, por eso no lleva building_id."""
 
     __tablename__ = "organizations"
-    __table_args__ = (
-        CheckConstraint("status IN ('active', 'inactive')", name="status_valid"),
-    )
+    __table_args__ = (CheckConstraint("status IN ('active', 'inactive')", name="status_valid"),)
 
     name: Mapped[str] = mapped_column(String, nullable=False)
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="active")
