@@ -1,4 +1,4 @@
-# Registro de Decisiones de Arquitectura y Producto (ADR) — D-01 a D-16
+# Registro de Decisiones de Arquitectura y Producto (ADR) — D-01 a D-17
 
 > **Fecha:** 2026-12-16
 > **Quiénes decidieron:** Por completar
@@ -26,6 +26,7 @@
 | D-14 | Tareas programadas con CLI + cron del hosting | Negada |
 | D-15 | Idioma del código y de la interfaz (UI) | Negada |
 | D-16 | Gestor de dependencias de Python (`uv`) | Aceptada |
+| D-17 | Generación de cliente API desde OpenAPI (Orval) | Aceptada |
 
 ---
 
