@@ -178,3 +178,92 @@ Authorization: Bearer <access_token>
 - **Endpoints, campos JSON, parámetros y códigos de error (`code`)**: siempre en **inglés**.
 - **Mensajes de error (`detail`) y textos de negocio visibles**: en **español**, generados desde el sistema de traducción/i18n del backend.
 - **Contrato primero:** al iniciar una tarjeta de backend, los schemas y endpoints con datos de ejemplo deben respetar estas convenciones desde el primer PR para que frontend pueda generar tipos y avanzar en paralelo.
+
+---
+
+## Registro de actividad (`activity_log`)
+
+Toda transición de estado de los flujos de [`04-flujos/`](04-flujos/README.md) deja un evento en `activity_log`. La ficha de unidad se arma leyendo esta tabla.
+
+### Cómo se escribe: `log_activity()`
+
+Los servicios llaman siempre a `app.shared.audit.log_activity()`. Nunca se inserta en `activity_log` a mano.
+
+```python
+package.status = "delivered"
+log_activity(
+    db,
+    actor=current_user,          # None si la transición es automática (actor_type="system")
+    building_id=package.building_id,
+    entity_type="package",
+    entity_id=package.id,
+    action="package.delivered",
+    unit_id=package.unit_id,
+    from_status="notified",
+    to_status="delivered",
+    metadata={"picked_up_by": "titular"},
+)
+db.commit()  # lo hace el servicio, no log_activity()
+```
+
+- **No hace commit.** Usa la misma transacción que el cambio de estado: si uno falla, fallan los dos.
+- **Solo inserción.** Las filas nunca se actualizan ni se borran. El modelo lo bloquea y tira `ActivityLogIsInsertOnly`.
+- **`metadata`** guarda solo lo necesario de la transición (`reason`, `picked_up_by`, etc.). **Nunca** datos personales de visitantes (nombre, documento, teléfono): esta tabla no se anonimiza (D-08).
+- Si el actor es de otro edificio que el recurso, `log_activity()` tira `ValueError`.
+
+### Convención de `action`
+
+Formato **`<entidad>.<verbo_en_pasado>`**, en inglés, minúsculas y `snake_case`. Los nombres exactos salen de la columna "Registro" de cada flujo en [`04-flujos/`](04-flujos/README.md).
+
+| Flujo | `entity_type` | Ejemplos de `action` |
+|---|---|---|
+| Paquetes | `package` | `package.registered`, `package.notified`, `package.delivered`, `package.returned` |
+| Visitas | `visit` | `visit.checked_in`, `visit.checked_out`, `visit.expired` |
+| Visitantes (retención D-08) | `visitor` | `TODO(equipo)`: se define con la tarjeta de retención |
+| Solicitudes | `service_request` | `request.resolved`, `request.closed` |
+| Reservas | `reservation` | `reservation.confirmed`, `reservation.released` |
+| Mudanzas | `reservation` | `move.completed`, `move.checklist_item_updated` |
+
+`entity_type` solo acepta `package`, `visit`, `visitor`, `service_request` y `reservation` (`CHECK` en la base).
+
+### `GET /api/v1/activity`
+
+Lista los eventos **del edificio del usuario autenticado**, del más nuevo al más viejo.
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `unit_id` | UUID, opcional | Solo eventos de esa unidad (ficha de unidad). Si la unidad es de otro edificio → **404**. |
+| `entity_type` | opcional | `package`, `visit`, `visitor`, `service_request` o `reservation`. Otro valor → **422**. |
+| `entity_id` | UUID, opcional | Historial de un recurso puntual (ej. un paquete). |
+| `limit` | int, 1 a 100 | Por defecto `20`. |
+| `offset` | int, ≥ 0 | Por defecto `0`. |
+
+```http
+GET /api/v1/activity?unit_id=6ba7b811-9dad-11d1-80b4-00c04fd430c8&limit=20&offset=0
+```
+
+```json
+{
+  "items": [
+    {
+      "id": "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
+      "building_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "unit_id": "6ba7b811-9dad-11d1-80b4-00c04fd430c8",
+      "actor_type": "user",
+      "actor_user_id": "9b2e4c1a-3f5d-4e6a-8b7c-1d2e3f4a5b6c",
+      "entity_type": "package",
+      "entity_id": "550e8400-e29b-41d4-a716-446655440000",
+      "action": "package.delivered",
+      "from_status": "notified",
+      "to_status": "delivered",
+      "metadata": {"picked_up_by": "titular"},
+      "created_at": "2026-12-17T13:45:00Z"
+    }
+  ],
+  "total": 1,
+  "limit": 20,
+  "offset": 0
+}
+```
+
+> Hasta que se mergee BE-04 (login), el endpoint responde **401** porque `get_current_user()` es un placeholder.
