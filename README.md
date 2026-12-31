@@ -162,6 +162,15 @@ git clone https://github.com/No-Country-simulation/s-1226-equipo-6.git
 cd s-1226-equipo-6
 cp .env.example .env
 ```
+### Forma rápida: `iniciar`
+
+Con Docker Desktop abierto, levantá todo (base, mails, API y front) con un solo paso:
+
+- **Windows:** doble clic en `iniciar.bat` (o `iniciar.bat seed` para cargar también los datos de demo).
+- **Linux / Mac / Git Bash:** `./iniciar.sh` (o `./iniciar.sh seed`).
+
+Se abre el navegador en el front, en Swagger y en Mailpit. Para apagar sin borrar datos: `detener.bat` o `./detener.sh`. Detalle en [`docs/guias/levantar-proyecto.md`](./docs/guias/levantar-proyecto.md#forma-rápida-iniciar-y-detener).
+
 
 ### Datos de demo (`make seed`)
 

@@ -48,3 +48,7 @@ Thumbs.db
 
 # --- Logs --------------------------------------------------------------------
 *.log
+
+# --- Scripts iniciar/detener (INF-04) ----------------------------------------
+# PIDs y logs de la API y el front cuando se levantan con iniciar.sh.
+.ediflow/

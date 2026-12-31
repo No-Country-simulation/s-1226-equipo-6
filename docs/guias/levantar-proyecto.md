@@ -51,6 +51,36 @@ uv --version
 - Para usar Docker sin `sudo`: `sudo usermod -aG docker $USER` y cerrá sesión y volvé a entrar.
 - `make`: `sudo apt install make` (Debian/Ubuntu).
 
+## Forma rápida: `iniciar` y `detener`
+
+Si ya tenés instalados Docker, uv y Node.js (npm), no hace falta `make`: un solo script levanta todo.
+
+| Sistema | Levantar | Levantar + datos de demo | Apagar (los datos quedan) |
+|---|---|---|---|
+| Windows | Doble clic en `iniciar.bat` | `iniciar.bat seed` | Doble clic en `detener.bat` |
+| Linux / Mac | `./iniciar.sh` | `./iniciar.sh seed` | `./detener.sh` |
+| Git Bash (Windows) | `./iniciar.sh` | `./iniciar.sh seed` | `./detener.sh` |
+
+Qué hace `iniciar`, en orden:
+
+1. Verifica que Docker esté corriendo. Si no, te pide abrir Docker Desktop y termina.
+2. Si no existe `.env`, lo crea desde `.env.example` y te avisa que revises los valores.
+3. Levanta Postgres y Mailpit (`docker compose up -d --wait`) y espera a que estén listos.
+4. Instala las dependencias del backend (`uv sync`) y aplica las migraciones (`make migrate`).
+5. Con `seed`, carga los datos de demo (`make seed`). Sin `seed` no carga nada.
+6. Levanta la API en http://localhost:8000 y el front en http://localhost:5173. La primera vez corre `npm install`.
+7. Abre el navegador en el front, en Swagger (http://localhost:8000/docs) y en Mailpit (http://localhost:8025).
+
+Detalles:
+
+- En Windows, la API y el front quedan en dos ventanas nuevas: **EdiFlow API** y **EdiFlow Front**. Ahí se ven los logs. En Linux y Mac corren en segundo plano y los logs quedan en `.ediflow/logs/`.
+- Correrlo dos veces no duplica nada: si la API o el front ya responden, no los vuelve a levantar.
+- `detener` apaga la API, el front y los contenedores con `docker compose down` (sin `-v`), así que **los datos se conservan**.
+- Si no tenés npm, levanta solo el backend y te avisa.
+- En Git Bash, `iniciar.sh` llama a `iniciar.bat`, así que el comportamiento es el mismo que con doble clic.
+
+Si preferís ir paso a paso, seguí la sección 3.
+
 ## 3. Pasos para levantar el proyecto
 
 Todos los comandos se ejecutan desde la **raíz del repositorio**, salvo que se indique otra cosa.
@@ -126,6 +156,9 @@ Notas:
 | `make --version` no se reconoce justo después de instalarlo | La terminal abierta todavía tiene el PATH viejo | Cerrá VS Code por completo y volvé a abrirlo |
 | `'uv' no se reconoce como un comando interno o externo` (o `uv: command not found`) | uv no está instalado o la terminal no tiene el PATH nuevo | Instalalo con `winget install --id astral-sh.uv -e` y reiniciá VS Code. En macOS/Linux, cerrá y volvé a abrir la terminal |
 | `Cannot connect to the Docker daemon` | Docker no está abierto | Abrí Docker Desktop y esperá a que diga "Engine running" (o `sudo systemctl start docker` en Linux) |
+| `iniciar.sh` falla con `$'\r': command not found` | El archivo quedó con finales de línea de Windows (CRLF) | En VS Code, abajo a la derecha, cambiá `CRLF` por `LF` y guardá. `.gitattributes` lo evita en los clones nuevos |
+| `./iniciar.sh: Permission denied` | El script no tiene permiso de ejecución | `chmod +x iniciar.sh detener.sh`, o correlo con `bash iniciar.sh` |
+| `iniciar` dice que el front no respondió a tiempo | El puerto 5173 está ocupado por otro programa, o `npm install` falló | Cerrá el otro programa y mirá la ventana **EdiFlow Front** (o `.ediflow/logs/front.log`) |
 | `{"detail":"Not Found"}` al abrir http://127.0.0.1:8000/ | No hay ruta en la raíz. Es normal | Usá http://localhost:8000/docs |
 | `make lint` falla con `W292 No newline at end of file` | Algún archivo `.py` no termina con un salto de línea | Corré `make format` y después `make lint` de nuevo |
 | En el log de `make api` aparece `WatchFiles detected changes in '.venv\...'` y un `KeyboardInterrupt` | El modo `--reload` detectó cambios y reinició el servidor | Es normal: el servidor vuelve a arrancar solo. `make api` ahora vigila solo la carpeta `app/` para reducir este ruido |
