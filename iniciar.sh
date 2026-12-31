@@ -39,7 +39,7 @@ fail() {
 }
 
 is_up() {
-  curl -s -o /dev/null "$1"
+  curl -sf --max-time 2 -o /dev/null "$1"
 }
 
 wait_for() {

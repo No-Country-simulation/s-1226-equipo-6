@@ -80,13 +80,16 @@ if /i "%~1"=="seed" (
 popd
 
 echo [5/6] Levantando la API y el front...
-curl.exe -s -o nul "%API_URL%/api/health"
+curl.exe -sf --max-time 2 -o nul "%API_URL%/api/health"
 if errorlevel 1 (
   start "EdiFlow API" /d "%~dp0backend" cmd /k uv run uvicorn app.main:app --reload --reload-dir app --port 8000
 ) else (
   echo       La API ya estaba corriendo.
 )
-if "%HAS_NPM%"=="1" call :start_front
+if "%HAS_NPM%"=="1" (
+  call :start_front
+  if errorlevel 1 goto :fail
+)
 
 call :wait_for "%API_URL%/api/health" API
 if "%HAS_NPM%"=="1" call :wait_for "%FRONT_URL%" Front
@@ -107,7 +110,7 @@ if not defined EDIFLOW_NO_PAUSE pause
 exit /b 0
 
 :start_front
-curl.exe -s -o nul "%FRONT_URL%"
+curl.exe -sf --max-time 2 -o nul "%FRONT_URL%"
 if not errorlevel 1 (
   echo       El front ya estaba corriendo.
   exit /b 0
@@ -116,6 +119,12 @@ if not exist "frontend\node_modules" (
   echo       Instalando dependencias del front, solo la primera vez...
   pushd frontend
   call npm install --silent
+  if errorlevel 1 (
+    popd
+    echo.
+    echo [ERROR] Fallo npm install en frontend. Mira el mensaje de arriba.
+    exit /b 1
+  )
   popd
 )
 start "EdiFlow Front" /d "%~dp0frontend" cmd /k npm run dev -- --port 5173 --strictPort
@@ -124,7 +133,7 @@ exit /b 0
 :wait_for
 rem Espera hasta 60 segundos a que la URL responda.
 for /l %%i in (1,1,60) do (
-  curl.exe -s -o nul "%~1" && (
+  curl.exe -sf --max-time 2 -o nul "%~1" && (
     echo       %~2 listo.
     exit /b 0
   )
