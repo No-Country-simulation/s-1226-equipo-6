@@ -177,7 +177,7 @@ erDiagram
 
 **`buildings`**
 - FK `organization_id → organizations.id`.
-- `CHECK (country_code ~ '^[A-Z]{2}$')`. El valor tiene que existir en el catálogo de países (BE-18: AR y PE); eso se valida en el servicio.
+- `CHECK (country_code ~ '^[A-Z]{2}$')`. El valor tiene que existir en el catálogo de países (BE-18: AR y PE, `app/shared/countries.py`). Al insertar, si falta `locale`, `timezone` o `settings.visitor_data_retention_days`, se completan con los valores del país; si el país no está en el catálogo, falla con `UnsupportedCountryError`.
 - `timezone` se valida en el servicio contra la base IANA (`zoneinfo`).
 - `buildings` no tiene `building_id`: es la raíz del aislamiento.
 - Índice: `ix_buildings_organization_id (organization_id)`.
@@ -613,7 +613,7 @@ Más los índices de tareas programadas de la sección 7. Regla práctica: toda 
 1. **`users.building_id`**: hoy un usuario pertenece a un solo edificio. Si un residente tuviera unidades en dos edificios, necesitaría dos cuentas. Para el MVP de 1 edificio alcanza; ¿lo dejamos así? *(equipo de back)*
 2. **`service_requests.category`**: DOC-04 solo exige `type` y `priority`. `category` quedó como nullable; si nadie la usa en el MVP, se saca. *(equipo de back)*
 3. **Login y seguridad (SEC-01)**: si el límite de intentos o las sesiones necesitan tabla propia, la agrega SEC-01. SEC-01 está a nombre de Héctor, que no está disponible: hay que definir quién la toma.
-4. **Catálogo de países (BE-18)**: se asume que vive en código (no en una tabla). Si BE-18 lo pasa a tabla, se agrega `countries` y `country_document_types` acá.
+4. **Catálogo de países (BE-18)**: vive en código (`app/shared/countries.py`), no en una tabla. Guía: [`guias/agregar-un-pais.md`](guias/agregar-un-pais.md).
 
 > **Resuelto con DOC-04:** la duda sobre `move_requests` se cerró. Las mudanzas son reservas con `type = 'move'`, como define `mudanza.md`.
 >
