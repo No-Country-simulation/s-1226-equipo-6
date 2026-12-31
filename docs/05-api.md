@@ -363,5 +363,52 @@ GET /api/v1/activity?unit_id=6ba7b811-9dad-11d1-80b4-00c04fd430c8&limit=20&offse
   "offset": 0
 }
 ```
-
 > Requiere sesión (cookie `session`). Sin sesión responde **401**.
+
+## Configuración del país (`GET /api/v1/meta/country`)
+
+Devuelve la configuración del país **del edificio del usuario autenticado**, tomada del catálogo `COUNTRIES` (BE-18). El front la usa, por ejemplo, para el desplegable de tipo de documento y para mostrar el prefijo del teléfono.
+
+```http
+GET /api/v1/meta/country
+```
+
+```json
+{
+  "code": "AR",
+  "name": "Argentina",
+  "default_locale": "es-AR",
+  "default_timezone": "America/Argentina/Buenos_Aires",
+  "phone_prefix": "+54",
+  "id_document_types": ["DNI", "PASSPORT"],
+  "visitor_retention_days": 180
+}
+```
+
+- Sin sesión responde **401**.
+- No recibe parámetros: el país sale del edificio del usuario.
+
+### Documento y teléfono según el país
+
+Los schemas usan `IdDocumentType` y `PhoneE164` (`app/shared/validators.py`):
+
+- `id_document_type` tiene que estar en `id_document_types` del país del edificio. Se guarda en mayúsculas.
+- `phone` se recibe con prefijo (`+54 11 2233-4455`), tiene que ser un número válido de ese país y se guarda en E.164 (`+541122334455`).
+
+Si no cumple, responde **422** con el formato estándar:
+
+```json
+{
+  "detail": "Los datos enviados no son válidos.",
+  "code": "VALIDATION_ERROR",
+  "errors": [
+    {
+      "field": "id_document_type",
+      "message": "Tipo de documento no válido para el país. Opciones: DNI, PASSPORT."
+    }
+  ]
+}
+```
+
+Cómo sumar un país: [`guias/agregar-un-pais.md`](guias/agregar-un-pais.md).
+

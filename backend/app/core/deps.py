@@ -4,6 +4,7 @@
 - `require_role(...)`: limita un endpoint a ciertos roles (403 si no).
 - `get_current_building`: único origen de `building_id` para los services.
 - `get_resident_unit_ids`: unidades activas del residente, para filtrar lo suyo.
+- `get_current_country_code`: país del edificio del usuario (BE-18).
 - `require_csrf_header`: exige `X-Requested-With: ediflow` en POST/PUT/PATCH/DELETE.
 """
 
@@ -16,7 +17,7 @@ from fastapi.security import APIKeyCookie
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.buildings.models import UnitResident
+from app.buildings.models import Building, UnitResident
 from app.core.db import get_db
 from app.core.errors import Forbidden, Unauthorized
 from app.core.security import SESSION_COOKIE_NAME, decode_token
@@ -86,6 +87,17 @@ def get_resident_unit_ids(
             )
         ).all()
     )
+
+
+def get_current_country_code(
+    db: Annotated[Session, Depends(get_db)],
+    building_id: Annotated[uuid.UUID, Depends(get_current_building)],
+) -> str:
+    """País (ISO 3166-1 alfa-2) del edificio del usuario. Se usa con el catálogo de países."""
+    country_code = db.scalar(select(Building.country_code).where(Building.id == building_id))
+    if country_code is None:  # no debería pasar: building_id es FK obligatoria
+        raise Unauthorized()
+    return country_code
 
 
 def require_csrf_header(request: Request) -> None:

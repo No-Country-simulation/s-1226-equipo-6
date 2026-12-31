@@ -38,6 +38,7 @@ dependencies = [
     "sqladmin",             # Panel de administracion web sobre los modelos de SQLAlchemy
     "qrcode[pil]",          # Generar codigos QR (ej: autorizaciones de visitas). [pil] permite exportar imagenes
     "faker",                # Generar datos falsos realistas para el seed (nombres, mails, etc.)
+    "phonenumbers>=9.0.46", # Validar y normalizar telefonos a formato E.164 por pais (BE-18)
 ]
 
 # Dependencias que SOLO usamos nosotros mientras desarrollamos.

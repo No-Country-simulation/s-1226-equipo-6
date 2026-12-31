@@ -11,11 +11,13 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     Uuid,
+    event,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.shared.countries import country_defaults
 from app.shared.models import Base, BuildingScopedMixin, TimestampMixin, UUIDPkMixin
 
 
@@ -42,6 +44,23 @@ class Building(UUIDPkMixin, TimestampMixin, Base):
     timezone: Mapped[str] = mapped_column(String, nullable=False)
     settings: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="active")
+
+
+@event.listens_for(Building, "before_insert")
+def _apply_country_defaults(_mapper: Any, _connection: Any, target: Building) -> None:
+    """Completa locale, timezone y retención con los valores del país (BE-18).
+
+    Solo rellena lo que falta: si el edificio ya trae un valor, se respeta.
+    Si el país no está en el catálogo, tira UnsupportedCountryError.
+    """
+    defaults = country_defaults(target.country_code)
+    if not target.locale:
+        target.locale = defaults["default_locale"]
+    if not target.timezone:
+        target.timezone = defaults["default_timezone"]
+    building_settings = dict(target.settings or {})
+    building_settings.setdefault("visitor_data_retention_days", defaults["visitor_retention_days"])
+    target.settings = building_settings
 
 
 class Unit(UUIDPkMixin, TimestampMixin, BuildingScopedMixin, Base):
