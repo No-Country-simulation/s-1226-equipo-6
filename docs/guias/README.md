@@ -1,5 +1,8 @@
 ﻿# Guías
 
-Guías prácticas para el equipo: cómo levantar el proyecto, cómo crear un módulo y flujo de Git.
+Guías prácticas para trabajar con EdiFlow.
 
-> TODO(equipo): Agregar guías de instalación, creación de módulos y uso de Git.
+## Guías disponibles
+
+- [Levantar EdiFlow en tu computadora](levantar-proyecto.md): instalación y ejecución del proyecto.
+- [Cliente API del Frontend](front-api.md): generación y utilización del cliente API mediante Orval.

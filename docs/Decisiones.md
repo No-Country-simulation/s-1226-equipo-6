@@ -1,4 +1,4 @@
-# Registro de Decisiones de Arquitectura y Producto (ADR) — D-01 a D-16
+# Registro de Decisiones de Arquitectura y Producto (ADR) — D-01 a D-17
 
 > **Fecha:** 2026-12-16
 > **Quiénes decidieron:** Por completar
@@ -26,6 +26,7 @@
 | D-14 | Tareas programadas con CLI + cron del hosting | Negada |
 | D-15 | Idioma del código y de la interfaz (UI) | Negada |
 | D-16 | Gestor de dependencias de Python (`uv`) | Aceptada |
+| D-17 | Generación de cliente API desde OpenAPI (Orval) | Aceptada |
 
 ---
 
@@ -250,3 +251,20 @@
   2. No aprobar `uv` por ahora y evaluar o mantener otra herramienta estándar.
 - **Decisión:** Queda **provisoriamente negada (por ahora no)**.
 - **Consecuencias:** Queda por confirmar qué gestor de paquetes/entornos usará el equipo de backend (`pip` + `venv`, `poetry`, etc.) para unificar la guía de instalación local.
+
+## D-17: Generación de cliente API desde OpenAPI (Orval)
+
+- **Estado:** Aceptada
+- **Fecha:** 2026-12-29
+- **Quiénes decidieron:** Jhohan
+- **Tarjeta:** FE-02
+
+- **Contexto:** El frontend necesita consumir los endpoints del backend manteniendo sincronizados los tipos TypeScript con el contrato OpenAPI. La generación manual de tipos y hooks puede producir inconsistencias y trabajo repetitivo.
+
+- **Opciones:**
+  1. Utilizar `openapi-typescript` para generar los tipos y desarrollar manualmente las funciones de consumo de API.
+  2. Utilizar `Orval` para generar tipos y hooks compatibles con TanStack Query desde el contrato OpenAPI.
+
+- **Decisión:** Se adopta `Orval` para generar automáticamente los tipos y hooks de TanStack Query a partir de `/openapi.json`.
+
+- **Consecuencias:** Se reduce el mantenimiento manual de tipos y hooks, se mejora la consistencia entre frontend y backend y se facilita la incorporación de nuevos endpoints. Será necesario configurar el generador, el cliente HTTP y documentar el procedimiento de regeneración.

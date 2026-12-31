@@ -4,5 +4,8 @@
     "loading": "Consultando…",
     "ok": "ok",
     "error": "Sin conexión con el servidor"
+  },
+  "apiErrors": {
+    "default": "Ha ocurrido un error. Inténtalo de nuevo."
   }
 }
