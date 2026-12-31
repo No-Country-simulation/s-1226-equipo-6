@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.db import get_db
+from app.core.rate_limit import login_rate_limiter
 from app.main import app
 from app.shared import registry  # noqa: F401
 from app.shared.models import Base
@@ -67,3 +68,11 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
             app.dependency_overrides[get_db] = previous_override
         else:
             app.dependency_overrides.pop(get_db, None)
+
+
+@pytest.fixture(autouse=True)
+def _reset_login_rate_limit() -> Generator[None, None, None]:
+    """Cada test arranca con el contador de intentos de login en cero (BE-04)."""
+    login_rate_limiter.reset()
+    yield
+    login_rate_limiter.reset()

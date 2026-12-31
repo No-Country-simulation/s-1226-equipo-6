@@ -14,6 +14,7 @@ _HTTP_STATUS_CODES: dict[int, str] = {
     status.HTTP_404_NOT_FOUND: "RESOURCE_NOT_FOUND",
     status.HTTP_405_METHOD_NOT_ALLOWED: "METHOD_NOT_ALLOWED",
     status.HTTP_409_CONFLICT: "CONFLICT",
+    status.HTTP_429_TOO_MANY_REQUESTS: "TOO_MANY_REQUESTS",
 }
 
 
@@ -36,6 +37,14 @@ class DomainError(Exception):
         if status_code is not None:
             self.status_code = status_code
         super().__init__(self.detail)
+
+
+class Unauthorized(DomainError):
+    """Sin sesión, token inválido o vencido, o usuario inactivo (401)."""
+
+    status_code = status.HTTP_401_UNAUTHORIZED
+    default_code = "UNAUTHORIZED"
+    default_detail = "No autenticado."
 
 
 class NotFound(DomainError):
