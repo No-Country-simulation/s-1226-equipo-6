@@ -12,8 +12,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.activity.models import ActivityLog, ActivityLogIsInsertOnly
-from app.api.deps import get_current_user
 from app.buildings.models import Building, Unit, UnitResident
+from app.core.deps import get_current_user
 from app.main import app
 from app.notifications.service import notify
 from app.organizations.models import Organization

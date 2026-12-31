@@ -109,11 +109,12 @@ Cuando falla la validación del body o de los parámetros (por ejemplo, en FastA
 | `201 Created` | Recurso creado | Altas exitosas (`POST`) |
 | `204 No Content` | Exitoso sin cuerpo | Eliminaciones o acciones sin payload de respuesta |
 | `400 Bad Request` | Solicitud mal formada | Parámetros de consulta inválidos o JSON mal formado |
-| `401 Unauthorized` | No autenticado | Token ausente, inválido o expirado |
+| `401 Unauthorized` | No autenticado | Cookie de sesión ausente, token inválido o vencido, o usuario inactivo |
 | `403 Forbidden` | Rol sin permiso | El usuario está autenticado, pero su rol no puede ejecutar la acción |
 | `404 Not Found` | No encontrado / otro edificio | El recurso no existe **o pertenece a otro edificio** (no revelar existencia entre edificios) |
 | `409 Conflict` | Conflicto de estado o regla | Transición de estado inválida (ej. entregar un paquete ya entregado) o superposición de reserva |
 | `422 Unprocessable Entity` | Error de validación | Campos faltantes o con formato inválido en el body |
+| `429 Too Many Requests` | Demasiados intentos | Más de 5 intentos de login por minuto desde la misma IP |
 
 > **Regla de aislamiento multiedificio:** si un usuario intenta acceder a un recurso de otro edificio, la API responde **`404 Not Found`** (nunca `403`), para no confirmar la existencia de registros ajenos.
 
@@ -130,7 +131,7 @@ Los endpoints que devuelven colecciones aceptan los parámetros de consulta `lim
 
 ```http
 GET /api/v1/packages?limit=20&offset=0
-Authorization: Bearer <access_token>
+Cookie: session=<jwt>
 ```
 
 ### Ejemplo de respuesta paginada
@@ -184,6 +185,100 @@ Authorization: Bearer <access_token>
 ## Registro de actividad (`activity_log`)
 
 Toda transición de estado de los flujos de [`04-flujos/`](04-flujos/README.md) deja un evento en `activity_log`. La ficha de unidad se arma leyendo esta tabla.
+
+---
+
+## Autenticación y permisos
+
+La sesión viaja **solo en una cookie** `session` (JWT HS256 que vence a las 8 h). El token nunca se devuelve en el body ni se guarda en `localStorage`.
+
+| Atributo de la cookie | Valor |
+|---|---|
+| `HttpOnly` | Sí (JavaScript no la puede leer) |
+| `SameSite` | `lax` |
+| `Secure` | Solo cuando `ENV=production` |
+| `Path` | `/` |
+| `Max-Age` | `28800` (8 h) |
+
+El frontend envía todas las solicitudes con `credentials: 'include'` y el header `X-Requested-With: ediflow` (ya lo hace `src/api/http.ts`).
+
+### Protección CSRF
+
+En `POST`, `PUT`, `PATCH` y `DELETE`, la API exige el header `X-Requested-With: ediflow`. Si falta o tiene otro valor, responde **403**:
+
+```json
+{"detail": "Falta el header de seguridad de la solicitud.", "code": "CSRF_HEADER_MISSING"}
+```
+
+### Endpoints
+
+| Método | Ruta | Descripción | Respuestas |
+|---|---|---|---|
+| `POST` | `/api/v1/auth/login` | Valida email y contraseña, setea la cookie y devuelve el usuario (`MeOut`) | `200`, `401 INVALID_CREDENTIALS`, `422`, `429 TOO_MANY_REQUESTS` |
+| `POST` | `/api/v1/auth/logout` | Borra la cookie. Funciona aunque no haya sesión | `204` |
+| `GET` | `/api/v1/auth/me` | Usuario autenticado con rol, edificio, unidades y locale | `200`, `401 UNAUTHORIZED` |
+
+- El login responde siempre el mismo **401** genérico (`"Email o contraseña incorrectos."`), sin decir si el email existe o si el usuario está inactivo.
+- El email se compara sin espacios y en minúsculas.
+- Rate limit: 5 intentos por minuto por IP, en memoria (alcanza para la demo). El intento 6 recibe **429** con header `Retry-After`.
+
+```http
+POST /api/v1/auth/login
+Content-Type: application/json
+X-Requested-With: ediflow
+
+{"email": "residente@ediflow.dev", "password": "EdiFlow2026!"}
+```
+
+Respuesta de `login` y de `GET /api/v1/auth/me`:
+
+```json
+{
+  "id": "9b2e4c1a-3f5d-4e6a-8b7c-1d2e3f4a5b6c",
+  "email": "residente@ediflow.dev",
+  "full_name": "Lucía Gómez",
+  "role": "resident",
+  "locale": "es-AR",
+  "building": {
+    "id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+    "name": "Torre EdiFlow",
+    "country_code": "AR",
+    "locale": "es-AR",
+    "timezone": "America/Argentina/Buenos_Aires"
+  },
+  "units": [
+    {"id": "6ba7b811-9dad-11d1-80b4-00c04fd430c8", "code": "4B", "floor": "4"}
+  ]
+}
+```
+
+- `locale` sale del edificio (D-02); los usuarios no tienen locale propio.
+- `units` lista las unidades activas del residente (`unit_residents`). Para `admin` y `reception` es `[]`.
+
+### Dependencias para los endpoints (`app/core/deps.py`)
+
+| Dependencia | Qué hace | Si falla |
+|---|---|---|
+| `get_current_user` | Lee la cookie, valida el token y que el usuario siga `active` | `401` |
+| `require_role(*roles)` | Deja pasar solo a los roles indicados. Único lugar donde se comparan roles | `403 FORBIDDEN_ROLE` |
+| `get_current_building` | Devuelve el `building_id` del usuario. **Única fuente de `building_id`** para los services | `401` |
+| `get_resident_unit_ids` | Unidades activas del residente para filtrar lo suyo (`[]` para staff) | `401` |
+
+```python
+from app.core.deps import get_current_building, require_role
+
+@router.post("/packages", status_code=201)
+def register_package(
+    payload: PackageIn,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(require_role("admin", "reception"))],
+    building_id: Annotated[uuid.UUID, Depends(get_current_building)],
+) -> PackageOut: ...
+```
+
+> **Regla:** ningún endpoint recibe `building_id` del cliente (ni en el body, ni en la URL, ni en query params). Siempre sale de `get_current_building`.
+
+---
 
 ### Cómo se escribe: `log_activity()`
 
@@ -269,4 +364,4 @@ GET /api/v1/activity?unit_id=6ba7b811-9dad-11d1-80b4-00c04fd430c8&limit=20&offse
 }
 ```
 
-> Hasta que se mergee BE-04 (login), el endpoint responde **401** porque `get_current_user()` es un placeholder.
+> Requiere sesión (cookie `session`). Sin sesión responde **401**.
