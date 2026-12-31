@@ -21,6 +21,7 @@ from app.core.deps import (
     require_role,
 )
 from app.core.errors import register_exception_handlers
+from app.core.rate_limit import RateLimiter
 from app.core.security import (
     JWT_ALGORITHM,
     SESSION_COOKIE_NAME,
@@ -337,3 +338,79 @@ def test_current_building_and_resident_units(perms_client: TestClient, world: Wo
 def test_get_current_user_rejects_token_of_deleted_user(perms_client: TestClient) -> None:
     perms_client.cookies.set(SESSION_COOKIE_NAME, create_access_token(uuid.uuid4()))
     assert perms_client.get("/staff").status_code == 401
+
+
+def test_login_sets_secure_cookie_in_production(
+    client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "ENV", "production")
+    response = _login(client, world.admin.email)
+    assert response.status_code == 200
+    assert "Secure" in response.headers["set-cookie"]
+
+
+def test_inactive_building_blocks_login_and_me(
+    client: TestClient, world: World, db_session: Session
+) -> None:
+    assert _login(client, world.admin.email).status_code == 200
+    world.building.status = "inactive"
+    db_session.commit()
+
+    assert client.get("/api/v1/auth/me").status_code == 401
+    response = _login(client, world.admin.email)
+    assert response.status_code == 401
+    assert response.json()["code"] == "INVALID_CREDENTIALS"
+
+
+def test_inactive_unit_and_membership_excluded_from_me_and_deps(
+    client: TestClient, perms_client: TestClient, world: World, db_session: Session
+) -> None:
+    inactive_unit = Unit(building_id=world.building.id, code="9Z", floor="9", status="inactive")
+    former_unit = Unit(building_id=world.building.id, code="8Y", floor="8", status="active")
+    db_session.add_all([inactive_unit, former_unit])
+    db_session.flush()
+    db_session.add_all(
+        [
+            UnitResident(
+                building_id=world.building.id,
+                unit_id=inactive_unit.id,
+                user_id=world.resident.id,
+                relation_type="owner",
+                status="active",
+            ),
+            UnitResident(
+                building_id=world.building.id,
+                unit_id=former_unit.id,
+                user_id=world.resident.id,
+                relation_type="tenant",
+                status="inactive",
+            ),
+        ]
+    )
+    db_session.commit()
+
+    assert _login(client, world.resident.email).status_code == 200
+    me_body = client.get("/api/v1/auth/me").json()
+    assert me_body["units"] == [{"id": str(world.unit.id), "code": "4B", "floor": "4"}]
+
+    ctx = _as(perms_client, world.resident).get("/contexto").json()
+    assert ctx["unit_ids"] == [str(world.unit.id)]
+
+
+def test_rate_limiter_prunes_expired_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = [100.0]
+    monkeypatch.setattr("app.core.rate_limit.time.monotonic", lambda: clock[0])
+
+    limiter = RateLimiter(max_attempts=2, window_seconds=10)
+    assert limiter.hit("ip-1") is None
+    assert "ip-1" in limiter._attempts
+
+    clock[0] = 111.0
+    limiter._prune_expired(clock[0])
+    assert "ip-1" not in limiter._attempts
+
+    # También limpia una clave individual al recibir un nuevo intento tras vencer la ventana.
+    assert limiter.hit("ip-2") is None
+    clock[0] = 122.0
+    assert limiter.hit("ip-2") is None
+    assert len(limiter._attempts["ip-2"]) == 1

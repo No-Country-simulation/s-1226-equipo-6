@@ -17,9 +17,15 @@ def authenticate(db: Session, email: str, password: str) -> User | None:
     Cualquier falla devuelve None, sin distinguir el motivo (no revelar si el email existe).
     """
     normalized_email = email.strip().lower()
-    user = db.scalar(select(User).where(User.email == normalized_email))
+    row = db.execute(
+        select(User, Building.status)
+        .join(Building, Building.id == User.building_id)
+        .where(User.email == normalized_email)
+    ).one_or_none()
+    user = row[0] if row else None
+    building_status = row[1] if row else None
     password_ok = verify_password(password, user.password_hash if user else None)
-    if user is None or not password_ok or user.status != "active":
+    if user is None or not password_ok or user.status != "active" or building_status != "active":
         return None
     user.last_login_at = datetime.now(UTC)
     db.commit()
@@ -42,6 +48,7 @@ def build_me(db: Session, user: User) -> MeOut:
                     UnitResident.user_id == user.id,
                     UnitResident.building_id == user.building_id,
                     UnitResident.status == "active",
+                    Unit.status == "active",
                 )
                 .order_by(Unit.code)
             ).all()

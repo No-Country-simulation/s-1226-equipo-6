@@ -17,7 +17,7 @@ from fastapi.security import APIKeyCookie
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.buildings.models import Building, UnitResident
+from app.buildings.models import Building, Unit, UnitResident
 from app.core.db import get_db
 from app.core.errors import Forbidden, Unauthorized
 from app.core.security import SESSION_COOKIE_NAME, decode_token
@@ -36,14 +36,22 @@ def get_current_user(
     db: Annotated[Session, Depends(get_db)],
     token: Annotated[str | None, Depends(session_cookie)],
 ) -> User:
-    """Lee la cookie, valida el token y que el usuario siga activo. Si algo falla, 401."""
+    """Lee la cookie, valida el token y que usuario y edificio sigan activos. Si no, 401."""
     if not token:
         raise Unauthorized()
     user_id = decode_token(token)
     if user_id is None:
         raise Unauthorized()
-    user = db.get(User, user_id)
-    if user is None or user.status != "active":
+    user = db.scalar(
+        select(User)
+        .join(Building, Building.id == User.building_id)
+        .where(
+            User.id == user_id,
+            User.status == "active",
+            Building.status == "active",
+        )
+    )
+    if user is None:
         raise Unauthorized()
     return user
 
@@ -80,10 +88,13 @@ def get_resident_unit_ids(
         return []
     return list(
         db.scalars(
-            select(UnitResident.unit_id).where(
+            select(UnitResident.unit_id)
+            .join(Unit, Unit.id == UnitResident.unit_id)
+            .where(
                 UnitResident.user_id == current_user.id,
                 UnitResident.building_id == current_user.building_id,
                 UnitResident.status == "active",
+                Unit.status == "active",
             )
         ).all()
     )
