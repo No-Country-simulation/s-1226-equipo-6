@@ -1,0 +1,5 @@
+# .gitattributes - Finales de linea por tipo de archivo (INF-04)
+# Los .sh tienen que tener finales LF: con CRLF, bash falla con "$'\r': command not found".
+# Los .bat tienen que tener finales CRLF: con LF, cmd de Windows puede fallar en los saltos (goto, call).
+*.sh text eol=lf
+*.bat text eol=crlf
