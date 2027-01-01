@@ -5,8 +5,19 @@ Cada módulo nuevo con modelos se agrega acá.
 """
 
 from app.activity.models import ActivityLog
+from app.auth.models import LoginAttempt
 from app.buildings.models import Building, Unit, UnitResident
 from app.organizations.models import Organization
+from app.packages.models import Package
 from app.users.models import User
 
-__all__ = ["ActivityLog", "Building", "Organization", "Unit", "UnitResident", "User"]
+__all__ = [
+    "ActivityLog",
+    "Building",
+    "LoginAttempt",
+    "Organization",
+    "Package",
+    "Unit",
+    "UnitResident",
+    "User",
+]

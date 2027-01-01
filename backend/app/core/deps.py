@@ -12,8 +12,8 @@ import uuid
 from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import Depends, Request
-from fastapi.security import APIKeyCookie
+from fastapi import Depends, Request, Security
+from fastapi.security import APIKeyCookie, APIKeyHeader
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -111,7 +111,20 @@ def get_current_country_code(
     return country_code
 
 
-def require_csrf_header(request: Request) -> None:
+# Solo para Swagger: aparece en "Authorize" y, una vez cargado `ediflow`, se manda en
+# todos los pedidos. La validación real es la de abajo (auto_error=False).
+csrf_header_scheme = APIKeyHeader(
+    name=CSRF_HEADER_NAME,
+    scheme_name="csrf",
+    description="Escribí `ediflow`. Lo piden todos los POST/PUT/PATCH/DELETE.",
+    auto_error=False,
+)
+
+
+def require_csrf_header(
+    request: Request,
+    _swagger: Annotated[str | None, Security(csrf_header_scheme)] = None,
+) -> None:
     """Protección CSRF simple: los métodos que modifican datos exigen el header propio.
 
     La cookie es `samesite=lax`; además, un formulario de otro sitio no puede agregar

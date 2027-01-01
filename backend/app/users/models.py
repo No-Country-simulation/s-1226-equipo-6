@@ -1,11 +1,15 @@
 """Modelo de usuarios (administración, recepción y residentes)."""
 
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import CheckConstraint, DateTime, Index, String, text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.shared.models import Base, BuildingScopedMixin, TimestampMixin, UUIDPkMixin
+
+if TYPE_CHECKING:
+    from app.buildings.models import Building
 
 
 class User(UUIDPkMixin, TimestampMixin, BuildingScopedMixin, Base):
@@ -38,3 +42,9 @@ class User(UUIDPkMixin, TimestampMixin, BuildingScopedMixin, Base):
     role: Mapped[str] = mapped_column(String, nullable=False)
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="active")
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    # Relación para el panel /admin (BE-05): elegir el edificio en un desplegable.
+    building: Mapped["Building"] = relationship()
+
+    def __str__(self) -> str:
+        return f"{self.full_name} <{self.email}>"

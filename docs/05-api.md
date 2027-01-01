@@ -114,7 +114,7 @@ Cuando falla la validación del body o de los parámetros (por ejemplo, en FastA
 | `404 Not Found` | No encontrado / otro edificio | El recurso no existe **o pertenece a otro edificio** (no revelar existencia entre edificios) |
 | `409 Conflict` | Conflicto de estado o regla | Transición de estado inválida (ej. entregar un paquete ya entregado) o superposición de reserva |
 | `422 Unprocessable Entity` | Error de validación | Campos faltantes o con formato inválido en el body |
-| `429 Too Many Requests` | Demasiados intentos | Más de 5 intentos de login por minuto desde la misma IP |
+| `429 Too Many Requests` | Demasiados intentos | `TOO_MANY_ATTEMPTS`: 5 logins fallidos del mismo email + IP en 15 minutos. `TOO_MANY_REQUESTS`: más de 20 intentos de login por minuto desde la misma IP |
 
 > **Regla de aislamiento multiedificio:** si un usuario intenta acceder a un recurso de otro edificio, la API responde **`404 Not Found`** (nunca `403`), para no confirmar la existencia de registros ajenos.
 
@@ -214,13 +214,15 @@ En `POST`, `PUT`, `PATCH` y `DELETE`, la API exige el header `X-Requested-With: 
 
 | Método | Ruta | Descripción | Respuestas |
 |---|---|---|---|
-| `POST` | `/api/v1/auth/login` | Valida email y contraseña, setea la cookie y devuelve el usuario (`MeOut`) | `200`, `401 INVALID_CREDENTIALS`, `422`, `429 TOO_MANY_REQUESTS` |
+| `POST` | `/api/v1/auth/login` | Valida email y contraseña, setea la cookie y devuelve el usuario (`MeOut`) | `200`, `401 INVALID_CREDENTIALS`, `422`, `429 TOO_MANY_ATTEMPTS`, `429 TOO_MANY_REQUESTS` |
 | `POST` | `/api/v1/auth/logout` | Borra la cookie. Funciona aunque no haya sesión | `204` |
 | `GET` | `/api/v1/auth/me` | Usuario autenticado con rol, edificio, unidades y locale | `200`, `401 UNAUTHORIZED` |
 
 - El login responde siempre el mismo **401** genérico (`"Email o contraseña incorrectos."`), sin decir si el email existe o si el usuario está inactivo.
 - El email se compara sin espacios y en minúsculas.
-- Rate limit: 5 intentos por minuto por IP, en memoria (alcanza para la demo). El intento 6 recibe **429** con header `Retry-After`.
+- Bloqueo por intentos fallidos (SEC-01): con 5 fallos del mismo email desde la misma IP en 15 minutos, el siguiente intento recibe **429 `TOO_MANY_ATTEMPTS`** con header `Retry-After`, aunque la contraseña sea correcta. Se guarda en la tabla `login_attempts`. Un login correcto antes del bloqueo pone el contador en cero.
+- Freno general por IP: más de 20 intentos por minuto desde la misma IP, con cualquier email, recibe **429 `TOO_MANY_REQUESTS`** con `Retry-After`. Es en memoria.
+- Los límites se configuran con `LOGIN_MAX_FAILED_ATTEMPTS`, `LOGIN_LOCKOUT_MINUTES` y `LOGIN_IP_RATE_LIMIT_PER_MINUTE`. Detalle en [`guias/seguridad.md`](guias/seguridad.md).
 
 ```http
 POST /api/v1/auth/login
@@ -411,4 +413,102 @@ Si no cumple, responde **422** con el formato estándar:
 ```
 
 Cómo sumar un país: [`guias/agregar-un-pais.md`](guias/agregar-un-pais.md).
+
+## Paquetes (`/api/v1/packages`)
+
+Módulo piloto (BE-08). Flujo y estados: [`04-flujos/paquete.md`](04-flujos/paquete.md). Cómo copiar esta estructura: [`guias/como-crear-un-modulo.md`](guias/como-crear-un-modulo.md).
+
+| Método | Ruta | Roles | Qué hace |
+|---|---|---|---|
+| `POST` | `/api/v1/packages` | `reception`, `admin` | Registra un paquete y avisa a los residentes de la unidad |
+| `GET` | `/api/v1/packages` | todos | Lista paginada. El residente solo ve sus unidades |
+| `GET` | `/api/v1/packages/{package_id}` | todos | Detalle. El residente solo ve sus unidades |
+| `POST` | `/api/v1/packages/{package_id}/deliver` | `reception`, `admin` | Marca el paquete como entregado |
+
+Reglas comunes:
+
+- El `building_id` sale de la sesión. Un paquete o unidad de otro edificio responde **404**.
+- El cliente no manda el estado: lo pone el servidor. Si el body trae `status` o `building_id`, responde **422**.
+- Cada cambio de estado deja una línea en `activity_log` (`package.registered`, `package.notified`, `package.delivered`) con `unit_id`.
+
+### `POST /api/v1/packages`
+
+```json
+{
+  "unit_id": "b5d6...",
+  "recipient_user_id": null,
+  "carrier": "Correo Argentino",
+  "tracking_code": "AR123456",
+  "description": "Caja mediana"
+}
+```
+
+Solo `unit_id` es obligatorio. `recipient_user_id`, si viene, tiene que ser un residente activo de esa unidad.
+
+- El paquete se crea en `received`. Si la unidad tiene residentes activos, se les avisa (`notify`, tipo `package.notified`) y pasa enseguida a `notified`. Si no tiene, queda en `received` y se puede entregar igual.
+- Responde **201** con el paquete.
+
+| Error | Cuándo |
+|---|---|
+| `403 FORBIDDEN_ROLE` | Lo intenta un residente |
+| `404 RESOURCE_NOT_FOUND` | La unidad no existe o es de otro edificio |
+| `409 UNIT_INACTIVE` | La unidad está archivada |
+| `422 RECIPIENT_NOT_IN_UNIT` | El destinatario no es residente activo de la unidad |
+
+### `GET /api/v1/packages`
+
+Filtros opcionales: `status` (`received`, `notified`, `delivered`, `returned`), `unit_id`, `limit` (1–100, por defecto 20) y `offset`. Orden: del más nuevo al más viejo.
+
+Si un residente filtra por una unidad que no es suya, responde **403** (igual que `GET /activity`). Una `unit_id` de otro edificio responde **404**.
+
+```json
+{
+  "items": [
+    {
+      "id": "7f1c...",
+      "building_id": "1a2b...",
+      "unit_id": "b5d6...",
+      "unit_code": "4B",
+      "recipient_user_id": null,
+      "carrier": "Correo Argentino",
+      "tracking_code": "AR123456",
+      "description": "Caja mediana",
+      "status": "notified",
+      "received_by_user_id": "9e8d...",
+      "received_at": "2027-01-01T14:05:00Z",
+      "notified_at": "2027-01-01T14:05:00Z",
+      "delivered_by_user_id": null,
+      "picked_up_by": null,
+      "delivered_at": null,
+      "returned_at": null,
+      "created_at": "2027-01-01T14:05:00Z",
+      "updated_at": "2027-01-01T14:05:00Z"
+    }
+  ],
+  "total": 1,
+  "limit": 20,
+  "offset": 0
+}
+```
+
+### `GET /api/v1/packages/{package_id}`
+
+Devuelve un paquete con el mismo formato que cada `item` de la lista. Si es de otro edificio, o un residente pide uno de otra unidad, responde **404**.
+
+### `POST /api/v1/packages/{package_id}/deliver`
+
+```json
+{ "picked_up_by": "Lucía Gómez (titular)" }
+```
+
+- Guarda quién lo retiró, cuándo (`delivered_at`) y quién lo entregó (`delivered_by_user_id`). Avisa a los residentes (`package.delivered`).
+- Se puede entregar desde `received` o `notified`. La fila se bloquea mientras tanto (`SELECT ... FOR UPDATE`), así dos entregas al mismo tiempo no pasan las dos.
+
+| Error | Cuándo |
+|---|---|
+| `403 FORBIDDEN_ROLE` | Lo intenta un residente |
+| `404 RESOURCE_NOT_FOUND` | No existe o es de otro edificio |
+| `409 PACKAGE_ALREADY_DELIVERED` | Ya estaba entregado |
+| `409 INVALID_STATE_TRANSITION` | Estaba devuelto (`returned`) |
+| `422 VALIDATION_ERROR` | `picked_up_by` vacío |
 

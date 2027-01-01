@@ -576,6 +576,7 @@ Toda tarea escribe en `activity_log` con `actor_type = 'system'`.
 | `activity_log` | `(unit_id, created_at DESC)` | Ficha de unidad |
 | `activity_log` | `(entity_type, entity_id)` | Historial de un objeto |
 | `notifications` | `(user_id, status, created_at DESC)` | Notificaciones no leídas |
+| `login_attempts` | `(email, ip_address, attempted_at)` | Bloqueo de login (SEC-01) |
 | `packages` | `(building_id, status)` | Paquetes pendientes en recepción |
 | `packages` | `(unit_id, created_at DESC)` | Ficha de unidad |
 | `visitors` | `(building_id, id_document_type, id_document_number)` | Visitante frecuente |

@@ -130,7 +130,38 @@ Notas:
 - **En PowerShell, `curl` no es el curl real:** es un alias de `Invoke-WebRequest` y se comporta distinto. Usá `curl.exe` o abrí la URL en el navegador.
 - **Warning esperado en `make test`:** puede aparecer un `StarletteDeprecationWarning` relacionado con `httpx`. Viene de una librería, no de nuestro código, y no hace fallar los tests.
 
-## 5. Comandos útiles
+## 5. Panel de administración (`/admin`)
+
+El panel sirve para cargar los datos base sin pantallas de front (BE-05): organizaciones, edificios, unidades, usuarios y residentes de cada unidad.
+
+1. Levantá la API (`make api` o `iniciar`) y cargá el seed si todavía no lo hiciste (`make seed`).
+2. Abrí http://localhost:8000/admin.
+3. Entrá con el admin del seed: `admin@ediflow.dev` y la contraseña de `SEED_DEFAULT_PASSWORD` (por defecto `EdiFlow2026!`).
+
+Quién puede entrar:
+
+- Solo un usuario con `role = admin`, activo y de un edificio activo. Recepción y residentes reciben "Invalid credentials".
+- O el **superusuario** del `.env` (`ADMIN_SUPERUSER_EMAIL` y `ADMIN_SUPERUSER_PASSWORD`), si lo completaste. Sirve para entrar la primera vez, cuando todavía no hay ningún admin en la base. Vacío = desactivado.
+- Los intentos fallidos cuentan para el bloqueo de SEC-01: con 5 fallos en 15 minutos el usuario queda bloqueado (ver [Seguridad](seguridad.md)).
+
+Orden para cargar un edificio desde cero:
+
+1. **Organizaciones** → crear (si no existe).
+2. **Edificios** → crear, eligiendo la organización y el país. El idioma, la zona horaria y la retención de visitantes se completan solos según el país (BE-18).
+3. **Unidades** → crear, eligiendo el edificio.
+4. **Usuarios** → crear con rol `Residente` y una contraseña (mínimo 8 caracteres). Se guarda solo el hash; al editar, dejá la contraseña vacía para no cambiarla.
+5. **Residentes de unidades** → vincular el usuario con la unidad. El usuario y la unidad tienen que ser del mismo edificio.
+
+Reglas del panel:
+
+- **No se borra nada.** Para dar de baja algo, cambiá su estado a `Inactivo (archivado)`.
+- **No se ve ningún hash de contraseña**, ni en listas, ni en el detalle, ni en el formulario.
+- **No se exporta a CSV**, para no bajar listas con datos personales.
+- Un edificio tiene **un solo admin activo**. Para cambiarlo, archivá el anterior primero.
+- La sesión del panel usa su propia cookie (`ediflow_admin`, solo en `/admin`) y dura 8 horas. No se mezcla con la cookie `session` de la API.
+- Un admin ve los datos de **todos** los edificios en el panel (es una herramienta de carga para el equipo, no para clientes).
+
+## 6. Comandos útiles
 
 | Comando | Qué hace |
 |---|---|
@@ -145,7 +176,7 @@ Notas:
 | `make migrate` | Aplica migraciones pendientes de Alembic |
 | `make seed` | Carga datos base de prueba (idempotente, Faker) |
 
-## 6. Problemas frecuentes
+## 7. Problemas frecuentes
 
 | Síntoma | Causa | Solución |
 |---|---|---|
@@ -164,7 +195,8 @@ Notas:
 | En el log de `make api` aparece `WatchFiles detected changes in '.venv\...'` y un `KeyboardInterrupt` | El modo `--reload` detectó cambios y reinició el servidor | Es normal: el servidor vuelve a arrancar solo. `make api` ahora vigila solo la carpeta `app/` para reducir este ruido |
 | `ModuleNotFoundError: No module named 'app'` | Uvicorn se ejecutó fuera de `backend/` o falta `app/__init__.py` | Usá `make api` desde la raíz |
 | No aparece la base `ediflow_test` | El volumen ya existía y el script de inicio no se volvió a ejecutar | `docker compose down -v` y después `make up` (borra los datos locales) |
+| En `/admin` aparece "Invalid credentials" con el usuario correcto | El usuario no es `admin`, está inactivo, o quedó bloqueado por 5 intentos fallidos | Revisá el rol en la base. Si quedó bloqueado, esperá 15 minutos o borrá los fallos con `docker compose exec db psql -U ediflow -c "delete from login_attempts"` |
 
-## 7. Qué falta todavía
+## 8. Qué falta todavía
 
-- `BE-06b`: datos demo de los módulos operativos (paquetes, visitas, reservas y solicitudes) en `app/seed.py`.
+- `BE-06b`: datos demo de visitas, reservas y solicitudes en `app/seed.py`. Los paquetes demo ya los carga `seed_packages()` (BE-08).
