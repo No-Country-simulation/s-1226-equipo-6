@@ -23,6 +23,18 @@ class Settings(BaseSettings):
     FRONTEND_URL: str = "http://localhost:5173"
     SEED_DEFAULT_PASSWORD: str = DEFAULT_SEED_PASSWORD
 
+    # --- Seguridad (SEC-01) ---
+    # Orígenes que pueden llamar a la API desde el navegador, separados por coma.
+    # Vacío = sin CORS (front y API en el mismo dominio, D-12). Nunca "*".
+    CORS_ORIGINS: str = ""
+    # Bloqueo de login: N intentos fallidos por email + IP dentro de la ventana.
+    LOGIN_MAX_FAILED_ATTEMPTS: int = 5
+    LOGIN_LOCKOUT_MINUTES: int = 15
+    # Freno general por IP (todos los intentos, con cualquier email), en memoria.
+    LOGIN_IP_RATE_LIMIT_PER_MINUTE: int = 20
+    # Cookie de sesión con Secure. Sin valor: True solo en producción.
+    SESSION_COOKIE_SECURE: bool | None = None
+
     model_config = SettingsConfigDict(
         env_file=(_REPO_ROOT_ENV, ".env"),
         env_file_encoding="utf-8",
@@ -42,6 +54,30 @@ class Settings(BaseSettings):
                 "32 caracteres cuando ENV='production'."
             )
         return self
+
+    @model_validator(mode="after")
+    def validate_cors_origins(self) -> Self:
+        """Rechaza "*": con cookies de sesión, CORS abierto a cualquiera es inseguro."""
+        if "*" in self.cors_origins:
+            raise ValueError(
+                'CORS_ORIGINS no puede ser "*" porque la API usa cookies. '
+                "Poné los orígenes exactos, separados por coma."
+            )
+        return self
+
+    @property
+    def cors_origins(self) -> list[str]:
+        """CORS_ORIGINS como lista, sin espacios ni barras finales."""
+        return [
+            origin.strip().rstrip("/") for origin in self.CORS_ORIGINS.split(",") if origin.strip()
+        ]
+
+    @property
+    def session_cookie_secure(self) -> bool:
+        """Si la cookie de sesión lleva `Secure` (solo viaja por HTTPS)."""
+        if self.SESSION_COOKIE_SECURE is not None:
+            return self.SESSION_COOKIE_SECURE
+        return self.ENV == "production"
 
 
 settings = Settings()

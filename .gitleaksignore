@@ -1,0 +1,4 @@
+# .gitleaksignore - Falsos positivos que ya están en el historial de git (SEC-01)
+# Cada línea es el "Fingerprint" que muestra gitleaks. Solo para cosas que NO son secretos.
+# Contraseña de prueba de tests/test_auth.py (BE-04). Hoy la línea ya tiene "# gitleaks:allow".
+b57c626b0b5954c9451904d951fb0eacd1d8a910:backend/tests/test_auth.py:generic-api-key:35

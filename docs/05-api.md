@@ -114,7 +114,7 @@ Cuando falla la validación del body o de los parámetros (por ejemplo, en FastA
 | `404 Not Found` | No encontrado / otro edificio | El recurso no existe **o pertenece a otro edificio** (no revelar existencia entre edificios) |
 | `409 Conflict` | Conflicto de estado o regla | Transición de estado inválida (ej. entregar un paquete ya entregado) o superposición de reserva |
 | `422 Unprocessable Entity` | Error de validación | Campos faltantes o con formato inválido en el body |
-| `429 Too Many Requests` | Demasiados intentos | Más de 5 intentos de login por minuto desde la misma IP |
+| `429 Too Many Requests` | Demasiados intentos | `TOO_MANY_ATTEMPTS`: 5 logins fallidos del mismo email + IP en 15 minutos. `TOO_MANY_REQUESTS`: más de 20 intentos de login por minuto desde la misma IP |
 
 > **Regla de aislamiento multiedificio:** si un usuario intenta acceder a un recurso de otro edificio, la API responde **`404 Not Found`** (nunca `403`), para no confirmar la existencia de registros ajenos.
 
@@ -214,13 +214,15 @@ En `POST`, `PUT`, `PATCH` y `DELETE`, la API exige el header `X-Requested-With: 
 
 | Método | Ruta | Descripción | Respuestas |
 |---|---|---|---|
-| `POST` | `/api/v1/auth/login` | Valida email y contraseña, setea la cookie y devuelve el usuario (`MeOut`) | `200`, `401 INVALID_CREDENTIALS`, `422`, `429 TOO_MANY_REQUESTS` |
+| `POST` | `/api/v1/auth/login` | Valida email y contraseña, setea la cookie y devuelve el usuario (`MeOut`) | `200`, `401 INVALID_CREDENTIALS`, `422`, `429 TOO_MANY_ATTEMPTS`, `429 TOO_MANY_REQUESTS` |
 | `POST` | `/api/v1/auth/logout` | Borra la cookie. Funciona aunque no haya sesión | `204` |
 | `GET` | `/api/v1/auth/me` | Usuario autenticado con rol, edificio, unidades y locale | `200`, `401 UNAUTHORIZED` |
 
 - El login responde siempre el mismo **401** genérico (`"Email o contraseña incorrectos."`), sin decir si el email existe o si el usuario está inactivo.
 - El email se compara sin espacios y en minúsculas.
-- Rate limit: 5 intentos por minuto por IP, en memoria (alcanza para la demo). El intento 6 recibe **429** con header `Retry-After`.
+- Bloqueo por intentos fallidos (SEC-01): con 5 fallos del mismo email desde la misma IP en 15 minutos, el siguiente intento recibe **429 `TOO_MANY_ATTEMPTS`** con header `Retry-After`, aunque la contraseña sea correcta. Se guarda en la tabla `login_attempts`. Un login correcto antes del bloqueo pone el contador en cero.
+- Freno general por IP: más de 20 intentos por minuto desde la misma IP, con cualquier email, recibe **429 `TOO_MANY_REQUESTS`** con `Retry-After`. Es en memoria.
+- Los límites se configuran con `LOGIN_MAX_FAILED_ATTEMPTS`, `LOGIN_LOCKOUT_MINUTES` y `LOGIN_IP_RATE_LIMIT_PER_MINUTE`. Detalle en [`guias/seguridad.md`](guias/seguridad.md).
 
 ```http
 POST /api/v1/auth/login

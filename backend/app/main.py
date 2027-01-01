@@ -3,6 +3,8 @@
 from fastapi import FastAPI
 
 from app.api.v1 import api_v1_router
+from app.core.config import settings
+from app.core.cors import setup_cors
 from app.core.errors import register_exception_handlers
 
 app = FastAPI(
@@ -12,6 +14,7 @@ app = FastAPI(
 )
 
 register_exception_handlers(app)
+setup_cors(app, settings.cors_origins)
 app.include_router(api_v1_router)
 
 
