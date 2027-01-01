@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     # Cookie de sesión con Secure. Sin valor: True solo en producción.
     SESSION_COOKIE_SECURE: bool | None = None
 
+    # --- Panel /admin (BE-05) ---
+    # Superusuario opcional del panel, sin usuario en la base. Vacíos = desactivado.
+    # Sirve para entrar la primera vez, cuando todavía no hay ningún admin cargado.
+    ADMIN_SUPERUSER_EMAIL: str = ""
+    ADMIN_SUPERUSER_PASSWORD: str = ""
+
     model_config = SettingsConfigDict(
         env_file=(_REPO_ROOT_ENV, ".env"),
         env_file_encoding="utf-8",
@@ -64,6 +70,29 @@ class Settings(BaseSettings):
                 "Poné los orígenes exactos, separados por coma."
             )
         return self
+
+    @model_validator(mode="after")
+    def validate_admin_superuser(self) -> Self:
+        """El superusuario del panel lleva email y contraseña juntos, y en producción una larga."""
+        has_email = bool(self.ADMIN_SUPERUSER_EMAIL.strip())
+        has_password = bool(self.ADMIN_SUPERUSER_PASSWORD)
+        if has_email != has_password:
+            raise ValueError(
+                "ADMIN_SUPERUSER_EMAIL y ADMIN_SUPERUSER_PASSWORD van juntos: "
+                "completá los dos o dejá los dos vacíos."
+            )
+        if self.ENV == "production" and has_password and len(self.ADMIN_SUPERUSER_PASSWORD) < 16:
+            raise ValueError(
+                "ADMIN_SUPERUSER_PASSWORD debe tener al menos 16 caracteres cuando "
+                "ENV='production'."
+            )
+        return self
+
+    @property
+    def admin_superuser_email(self) -> str | None:
+        """Email del superusuario del panel en minúsculas, o None si no está configurado."""
+        email = self.ADMIN_SUPERUSER_EMAIL.strip().lower()
+        return email or None
 
     @property
     def cors_origins(self) -> list[str]:

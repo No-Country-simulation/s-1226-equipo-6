@@ -14,3 +14,6 @@ class Organization(UUIDPkMixin, TimestampMixin, Base):
 
     name: Mapped[str] = mapped_column(String, nullable=False)
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="active")
+
+    def __str__(self) -> str:
+        return self.name

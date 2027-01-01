@@ -39,6 +39,7 @@ dependencies = [
     "qrcode[pil]",          # Generar codigos QR (ej: autorizaciones de visitas). [pil] permite exportar imagenes
     "faker",                # Generar datos falsos realistas para el seed (nombres, mails, etc.)
     "phonenumbers>=9.0.46", # Validar y normalizar telefonos a formato E.164 por pais (BE-18)
+    "itsdangerous>=2.2.0",  # Firma la cookie de sesion del panel /admin (SQLAdmin, BE-05)
 ]
 
 # Dependencias que SOLO usamos nosotros mientras desarrollamos.

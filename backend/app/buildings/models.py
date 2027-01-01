@@ -1,7 +1,7 @@
 """Modelos de edificios, unidades y vínculos residente-unidad."""
 
 import uuid
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
     Boolean,
@@ -15,10 +15,14 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.shared.countries import country_defaults
 from app.shared.models import Base, BuildingScopedMixin, TimestampMixin, UUIDPkMixin
+
+if TYPE_CHECKING:
+    from app.organizations.models import Organization
+    from app.users.models import User
 
 
 class Building(UUIDPkMixin, TimestampMixin, Base):
@@ -44,6 +48,12 @@ class Building(UUIDPkMixin, TimestampMixin, Base):
     timezone: Mapped[str] = mapped_column(String, nullable=False)
     settings: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="active")
+
+    # Relación para el panel /admin (BE-05): elegir la organización en un desplegable.
+    organization: Mapped["Organization"] = relationship()
+
+    def __str__(self) -> str:
+        return self.name
 
 
 @event.listens_for(Building, "before_insert")
@@ -82,6 +92,12 @@ class Unit(UUIDPkMixin, TimestampMixin, BuildingScopedMixin, Base):
     unit_type: Mapped[str] = mapped_column(String, nullable=False, default="apartment")
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="active")
 
+    # Relación para el panel /admin (BE-05): elegir el edificio en un desplegable.
+    building: Mapped[Building] = relationship()
+
+    def __str__(self) -> str:
+        return f"Unidad {self.code}"
+
 
 class UnitResident(UUIDPkMixin, TimestampMixin, BuildingScopedMixin, Base):
     """Vínculo de un usuario con una unidad (D-04). Sin lease_end_date (D-09)."""
@@ -117,3 +133,7 @@ class UnitResident(UUIDPkMixin, TimestampMixin, BuildingScopedMixin, Base):
     relation_type: Mapped[str] = mapped_column("relationship", String, nullable=False)
     is_primary_contact: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="active")
+
+    # Relaciones para el panel /admin (BE-05). building_id sale de la unidad elegida.
+    unit: Mapped[Unit] = relationship()
+    user: Mapped["User"] = relationship()
