@@ -199,4 +199,4 @@ Reglas del panel:
 
 ## 8. Qué falta todavía
 
-- `BE-06b`: datos demo de los módulos operativos (paquetes, visitas, reservas y solicitudes) en `app/seed.py`.
+- `BE-06b`: datos demo de visitas, reservas y solicitudes en `app/seed.py`. Los paquetes demo ya los carga `seed_packages()` (BE-08).

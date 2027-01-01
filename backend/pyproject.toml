@@ -50,6 +50,7 @@ dev = [
     "httpx",                # Lo usa el TestClient de FastAPI para simular pedidos HTTP
     "ruff",                 # Linter + formateador: detecta errores y ordena el estilo del codigo
     "mypy",                 # Verificador de tipos: revisa que los type hints sean coherentes
+    "pytest-cov>=7.1.0",    # Mide la cobertura de los tests (ej. service de paquetes > 80%, BE-08)
 ]
 
 # =============================================================================

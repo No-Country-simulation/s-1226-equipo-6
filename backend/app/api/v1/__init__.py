@@ -6,6 +6,7 @@ from app.activity.router import router as activity_router
 from app.auth.router import router as auth_router
 from app.core.deps import require_csrf_header
 from app.meta.router import router as meta_router
+from app.packages.router import router as packages_router
 
 # require_csrf_header corre en todos los endpoints de v1, pero solo actúa en
 # POST/PUT/PATCH/DELETE: exige `X-Requested-With: ediflow` (protección CSRF de BE-04).
@@ -21,3 +22,4 @@ def health_v1() -> dict[str, str]:
 api_v1_router.include_router(auth_router)
 api_v1_router.include_router(activity_router)
 api_v1_router.include_router(meta_router)
+api_v1_router.include_router(packages_router)

@@ -2,8 +2,8 @@
 
 Crea 1 organización, 1 edificio ("Torre Palermo"), 40 unidades (10 pisos × A-D),
 1 administrador, 2 recepcionistas y 60 residentes vinculados vía `unit_residents`.
-Las funciones de módulos operativos (`seed_packages`, `seed_visits`,
-`seed_reservations`, `seed_requests`) quedan declaradas vacías para `BE-06b`.
+Además carga 12 paquetes demo (`seed_packages`, BE-08). Las demás funciones de módulos
+(`seed_visits`, `seed_reservations`, `seed_requests`) quedan vacías para `BE-06b`.
 """
 
 import argparse
@@ -11,6 +11,7 @@ import sys
 from dataclasses import dataclass
 
 from faker import Faker
+from fastapi import BackgroundTasks
 from pwdlib import PasswordHash
 from sqlalchemy import func, inspect, select
 from sqlalchemy.orm import Session
@@ -19,6 +20,9 @@ from app.buildings.models import Building, Unit, UnitResident
 from app.core.config import DEFAULT_SEED_PASSWORD, settings
 from app.core.db import SessionLocal
 from app.organizations.models import Organization
+from app.packages import service as package_service
+from app.packages.models import Package
+from app.packages.schemas import PackageCreate
 from app.shared import registry  # noqa: F401
 from app.shared.models import Base
 from app.users.models import User
@@ -294,9 +298,73 @@ def _get_or_create_unit_residents(
         db.flush()
 
 
+PACKAGES_PER_BUILDING = 12
+CARRIERS_BY_COUNTRY: dict[str, tuple[str, ...]] = {
+    "AR": ("Correo Argentino", "Andreani", "OCA", "Mercado Libre"),
+    "PE": ("Serpost", "Olva Courier", "Shalom", "Mercado Libre"),
+}
+PACKAGE_DESCRIPTIONS = ("Caja chica", "Caja mediana", "Sobre", "Bolsa", "Caja grande")
+
+
 def seed_packages(db: Session, building: Building) -> None:
-    """Completa datos demo de paquetes. Implementado en BE-06b."""
-    pass
+    """Carga paquetes demo (BE-08) usando el service, así quedan el log y los avisos.
+
+    Idempotente: si el edificio ya tiene paquetes, no hace nada.
+    Deja 2 de cada 3 paquetes en `notified` y 1 de cada 3 `delivered`.
+    El residente demo siempre tiene un paquete pendiente de retirar.
+    """
+    already_seeded = db.scalar(
+        select(func.count()).select_from(Package).where(Package.building_id == building.id)
+    )
+    if already_seeded:
+        return
+
+    reception = db.scalar(
+        select(User)
+        .where(User.building_id == building.id, User.role == "reception", User.status == "active")
+        .order_by(User.email)
+    )
+    if reception is None:
+        return
+
+    demo_unit_id = db.scalar(
+        select(UnitResident.unit_id)
+        .join(User, User.id == UnitResident.user_id)
+        .where(User.email == DEMO_RESIDENT_EMAIL, UnitResident.building_id == building.id)
+    )
+    units = list(
+        db.scalars(
+            select(Unit)
+            .where(Unit.building_id == building.id, Unit.status == "active")
+            .order_by(Unit.code)
+        ).all()
+    )
+    units.sort(key=lambda unit: unit.id != demo_unit_id)  # la del residente demo primero
+    carriers = CARRIERS_BY_COUNTRY.get(building.country_code, CARRIERS_BY_COUNTRY["AR"])
+    background_tasks = BackgroundTasks()
+
+    for index, unit in enumerate(units[:PACKAGES_PER_BUILDING]):
+        package = package_service.register_package(
+            db,
+            background_tasks,
+            actor=reception,
+            building_id=building.id,
+            data=PackageCreate(
+                unit_id=unit.id,
+                carrier=carriers[index % len(carriers)],
+                tracking_code=f"DEMO-{index + 1:04d}",
+                description=PACKAGE_DESCRIPTIONS[index % len(PACKAGE_DESCRIPTIONS)],
+            ),
+        )
+        if index % 3 == 2:
+            package_service.deliver_package(
+                db,
+                background_tasks,
+                actor=reception,
+                building_id=building.id,
+                package_id=package.id,
+                picked_up_by="Titular de la unidad",
+            )
 
 
 def seed_visits(db: Session, building: Building) -> None:
@@ -447,7 +515,7 @@ def seed_database(
         users_by_email=users_by_email,
     )
 
-    # Hooks vacíos reservados para BE-06b
+    # Datos de módulos: paquetes (BE-08). El resto queda para BE-06b.
     seed_packages(db, building)
     seed_visits(db, building)
     seed_reservations(db, building)

@@ -414,3 +414,101 @@ Si no cumple, responde **422** con el formato estándar:
 
 Cómo sumar un país: [`guias/agregar-un-pais.md`](guias/agregar-un-pais.md).
 
+## Paquetes (`/api/v1/packages`)
+
+Módulo piloto (BE-08). Flujo y estados: [`04-flujos/paquete.md`](04-flujos/paquete.md). Cómo copiar esta estructura: [`guias/como-crear-un-modulo.md`](guias/como-crear-un-modulo.md).
+
+| Método | Ruta | Roles | Qué hace |
+|---|---|---|---|
+| `POST` | `/api/v1/packages` | `reception`, `admin` | Registra un paquete y avisa a los residentes de la unidad |
+| `GET` | `/api/v1/packages` | todos | Lista paginada. El residente solo ve sus unidades |
+| `GET` | `/api/v1/packages/{package_id}` | todos | Detalle. El residente solo ve sus unidades |
+| `POST` | `/api/v1/packages/{package_id}/deliver` | `reception`, `admin` | Marca el paquete como entregado |
+
+Reglas comunes:
+
+- El `building_id` sale de la sesión. Un paquete o unidad de otro edificio responde **404**.
+- El cliente no manda el estado: lo pone el servidor. Si el body trae `status` o `building_id`, responde **422**.
+- Cada cambio de estado deja una línea en `activity_log` (`package.registered`, `package.notified`, `package.delivered`) con `unit_id`.
+
+### `POST /api/v1/packages`
+
+```json
+{
+  "unit_id": "b5d6...",
+  "recipient_user_id": null,
+  "carrier": "Correo Argentino",
+  "tracking_code": "AR123456",
+  "description": "Caja mediana"
+}
+```
+
+Solo `unit_id` es obligatorio. `recipient_user_id`, si viene, tiene que ser un residente activo de esa unidad.
+
+- El paquete se crea en `received`. Si la unidad tiene residentes activos, se les avisa (`notify`, tipo `package.notified`) y pasa enseguida a `notified`. Si no tiene, queda en `received` y se puede entregar igual.
+- Responde **201** con el paquete.
+
+| Error | Cuándo |
+|---|---|
+| `403 FORBIDDEN_ROLE` | Lo intenta un residente |
+| `404 RESOURCE_NOT_FOUND` | La unidad no existe o es de otro edificio |
+| `409 UNIT_INACTIVE` | La unidad está archivada |
+| `422 RECIPIENT_NOT_IN_UNIT` | El destinatario no es residente activo de la unidad |
+
+### `GET /api/v1/packages`
+
+Filtros opcionales: `status` (`received`, `notified`, `delivered`, `returned`), `unit_id`, `limit` (1–100, por defecto 20) y `offset`. Orden: del más nuevo al más viejo.
+
+Si un residente filtra por una unidad que no es suya, responde **403** (igual que `GET /activity`). Una `unit_id` de otro edificio responde **404**.
+
+```json
+{
+  "items": [
+    {
+      "id": "7f1c...",
+      "building_id": "1a2b...",
+      "unit_id": "b5d6...",
+      "unit_code": "4B",
+      "recipient_user_id": null,
+      "carrier": "Correo Argentino",
+      "tracking_code": "AR123456",
+      "description": "Caja mediana",
+      "status": "notified",
+      "received_by_user_id": "9e8d...",
+      "received_at": "2027-01-01T14:05:00Z",
+      "notified_at": "2027-01-01T14:05:00Z",
+      "delivered_by_user_id": null,
+      "picked_up_by": null,
+      "delivered_at": null,
+      "returned_at": null,
+      "created_at": "2027-01-01T14:05:00Z",
+      "updated_at": "2027-01-01T14:05:00Z"
+    }
+  ],
+  "total": 1,
+  "limit": 20,
+  "offset": 0
+}
+```
+
+### `GET /api/v1/packages/{package_id}`
+
+Devuelve un paquete con el mismo formato que cada `item` de la lista. Si es de otro edificio, o un residente pide uno de otra unidad, responde **404**.
+
+### `POST /api/v1/packages/{package_id}/deliver`
+
+```json
+{ "picked_up_by": "Lucía Gómez (titular)" }
+```
+
+- Guarda quién lo retiró, cuándo (`delivered_at`) y quién lo entregó (`delivered_by_user_id`). Avisa a los residentes (`package.delivered`).
+- Se puede entregar desde `received` o `notified`. La fila se bloquea mientras tanto (`SELECT ... FOR UPDATE`), así dos entregas al mismo tiempo no pasan las dos.
+
+| Error | Cuándo |
+|---|---|
+| `403 FORBIDDEN_ROLE` | Lo intenta un residente |
+| `404 RESOURCE_NOT_FOUND` | No existe o es de otro edificio |
+| `409 PACKAGE_ALREADY_DELIVERED` | Ya estaba entregado |
+| `409 INVALID_STATE_TRANSITION` | Estaba devuelto (`returned`) |
+| `422 VALIDATION_ERROR` | `picked_up_by` vacío |
+
