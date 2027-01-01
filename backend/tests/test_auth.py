@@ -1,4 +1,4 @@
-"""Tests de BE-04: login con cookie, /me, logout, dependencias de permisos, CSRF y rate limit."""
+"""Tests de BE-04: login con cookie, /me, logout, permisos, CSRF y rate limit por IP."""
 
 import uuid
 from dataclasses import dataclass
@@ -33,7 +33,7 @@ from app.core.security import (
 from app.organizations.models import Organization
 from app.users.models import User
 
-PASSWORD = "Clave-Segura-123"
+PASSWORD = "Clave-Segura-123"  # gitleaks:allow (contraseña de prueba)
 CSRF = {"X-Requested-With": "ediflow"}
 
 
@@ -185,9 +185,10 @@ def test_login_fails_with_same_generic_401(client: TestClient, world: World, cas
     assert "set-cookie" not in response.headers
 
 
-def test_login_rate_limit_after_5_attempts(client: TestClient, world: World) -> None:
-    for _ in range(5):
-        assert _login(client, world.admin.email, "incorrecta").status_code == 401
+def test_login_ip_rate_limit_with_many_emails(client: TestClient, world: World) -> None:
+    # Freno general por IP (20 por minuto): probar muchos emails distintos también frena.
+    for i in range(settings.LOGIN_IP_RATE_LIMIT_PER_MINUTE):
+        assert _login(client, f"nadie-{i}@ediflow.test", "incorrecta").status_code == 401
     response = _login(client, world.admin.email)
     assert response.status_code == 429
     assert response.json()["code"] == "TOO_MANY_REQUESTS"

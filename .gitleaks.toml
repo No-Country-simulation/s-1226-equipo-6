@@ -1,0 +1,16 @@
+# .gitleaks.toml - Configuración de gitleaks, el detector de secretos del CI (SEC-01)
+#
+# Usa las reglas por defecto de gitleaks (claves de AWS, GitHub, Stripe, JWT, claves
+# privadas, etc.) y solo agrega excepciones para falsos positivos conocidos.
+# Probarlo en tu máquina: gitleaks git --redact -v .
+# Si marca algo que NO es un secreto, agregá "# gitleaks:allow" al final de esa línea.
+# Si es un secreto real: sacalo del código y rotalo (generá uno nuevo), aunque ya lo borres.
+
+title = "EdiFlow"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Cliente del front generado por Orval: nombres de tipos que parecen claves"
+paths = ['''^frontend/src/api/generated/''']
