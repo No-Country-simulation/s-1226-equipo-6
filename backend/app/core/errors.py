@@ -31,9 +31,11 @@ class DomainError(Exception):
         *,
         code: str | None = None,
         status_code: int | None = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         self.detail = detail or self.default_detail
         self.code = code or self.default_code
+        self.headers = headers
         if status_code is not None:
             self.status_code = status_code
         super().__init__(self.detail)
@@ -71,11 +73,20 @@ class Conflict(DomainError):
     default_detail = "Conflicto con el estado actual del recurso."
 
 
+class TooManyAttempts(DomainError):
+    """Demasiados intentos de login fallidos para un email desde una IP (429, SEC-01)."""
+
+    status_code = status.HTTP_429_TOO_MANY_REQUESTS
+    default_code = "TOO_MANY_ATTEMPTS"
+    default_detail = "Demasiados intentos fallidos. Probá de nuevo más tarde."
+
+
 async def _handle_domain_error(_request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, DomainError)
     return JSONResponse(
         status_code=exc.status_code,
         content={"detail": exc.detail, "code": exc.code},
+        headers=exc.headers,
     )
 
 
